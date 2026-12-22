@@ -132,16 +132,16 @@ When an enabled recent filter applies to a provider, the plugin keeps a capped (
 
 ## Developing
 
-Checks require Make, Bash, Git, GNU coreutils/findutils and Docker. CI uses Docker `29.10.2`. The [container check contract](./docs/container-checks.md) defines command direction, isolation, image choice and ownership.
+Requires Node.js `26.15.1`, Make and Docker.
 
 ```bash
-make check  # Static checks, all tests, markdownlint, ShellCheck and package dry run
-make lint   # Static checks, markdownlint and ShellCheck
+make check  # Full validation
+make lint   # Static checks and documentation
 make test   # Unit and browser tests
 make build  # Package dry run
 ```
 
-For a quick host-side run:
+For host-side checks:
 
 ```bash
 npm install --ignore-scripts
@@ -150,26 +150,6 @@ npm run check
 npm test
 npm run test:page
 ```
-
-The full gate runs in isolated containers with a read-only public source view and writable container copy. Artifacts remain in scratch. The tests cover realistic provider id shapes, latest aliases, distinct variants, clear version families, equal-version ties, conservative unknowns, explicit dates, local change history, released/updated fallback, provider scopes, the example configuration, regex matching and validation, preference schema/versioning, live picker updates, and the complete form workflow.
-
-Source | Purpose
---- | ---
-`contract.ts` | Typed filter list and personal preference declaration
-`policy.ts` | Pure latest-family, explicit-date and optional age-cutoff policy
-`history.ts` | Device-local best-effort definition-change history
-`filters.ts` | Preference entries to picker predicates and row filtering
-`model-picker.tsx` | Public ModelPicker replacement and reactive preference filtering
-`form.tsx` | Latest, exclusion, only and recent filter editor
-`server.ts` | Preference declaration registration
-`web.tsx` | Public component replacement and preference view
-`messages.ts` | Form and preference texts
-`plugin.ts` | The plugin's name maker
-`test/` | Pure policy, history, schema, picker and page-form tests
-`tests/container/stock` | Canonical container isolation and cleanup
-`tests/container/check-stock` | Make-target entry point
-`tests/container/checks` | Project-owned check commands
-`tests/container/markdown` | Frozen markdownlint invocation
 
 ## License
 

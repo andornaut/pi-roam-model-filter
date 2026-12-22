@@ -5,7 +5,7 @@
 - Replace the core registry and hook with a public `ModelPicker` component replacement, so the plugin runs on stock Pi Roam `1.11.0` without a core fork.
 - Limit filtering to ModelPicker choices; Change model… and `@` mentions remain unfiltered.
 - Use public npm `1.11.0` dependencies and add reactive picker, live-preference and current-selection tests.
-- Match the sibling README structure and sanitize configuration outcomes and policy examples.
+- Match the sibling README structure, sanitize examples and keep Developing sections to commands and essentials.
 - Simplify provider-scope lookaheads without changing their exact matching behavior.
 
 ## [0.1.0]
