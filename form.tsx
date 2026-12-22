@@ -1,0 +1,273 @@
+// The personal Model filters form: a latest switch with optional provider scope, regex inputs that add exclude/only
+// entries, and provider/enable/remove controls for each saved pattern. The whole draft is saved atomically.
+
+import { Button, Input, Stack, Text } from "@earendil-works/elanor-react";
+import {
+	AddIcon,
+	DeleteIcon,
+	ErrorLine,
+	RowList,
+	RowNote,
+	SwitchRow,
+	useAction,
+	useMessages,
+} from "@earendil-works/pi-roam/v1/web";
+import { type PreferenceControlProps, usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
+import { useLayoutEffect, useState } from "react";
+import { type FilterSetting, ModelFilters } from "./contract.ts";
+import { exclusionRegex } from "./filters.ts";
+import { messages } from "./messages.ts";
+
+/** Set or clear an entry's optional provider scope, trimming the pattern. */
+function withProvider(entry: FilterSetting, value: string): FilterSetting {
+	const next = { ...entry };
+	const provider = value.trim();
+	if (provider.length > 0) next.provider = provider;
+	else delete next.provider;
+	return next;
+}
+
+/** The person's provider-scoped latest, exclude, only and recent filters, edited as one draft. */
+export function ModelFilterForm(named: PreferenceControlProps) {
+	const [saved, setSaved] = usePreference(ModelFilters);
+	const [draft, setDraft] = useState<readonly FilterSetting[]>(saved.filters);
+	const [exclusionDraft, setExclusionDraft] = useState("");
+	const [onlyDraft, setOnlyDraft] = useState("");
+	const [monthsDraft, setMonthsDraft] = useState("6");
+	const [basisDraft, setBasisDraft] = useState<"released" | "updated">("released");
+	const [dirty, setDirty] = useState(false);
+	const [validation, setValidation] = useState<string>();
+	const action = useAction();
+	const { t } = useMessages(messages);
+
+	useLayoutEffect(() => {
+		if (!dirty) setDraft(saved.filters);
+	}, [saved, dirty]);
+
+	const edit = (next: readonly FilterSetting[]) => {
+		setDraft(next);
+		setDirty(true);
+		setValidation(undefined);
+	};
+	const update = (at: number, entry: FilterSetting) =>
+		edit(draft.map((current, index) => (index === at ? entry : current)));
+	const setLatest = (enabled: boolean) => {
+		const at = draft.findIndex((entry) => entry.kind === "latest");
+		const current = draft[at];
+		if (current?.kind === "latest") update(at, { ...current, enabled });
+		else edit([...draft, { kind: "latest", enabled }]);
+	};
+	const setLatestProvider = (provider: string) => {
+		const at = draft.findIndex((entry) => entry.kind === "latest");
+		const current = draft[at];
+		if (current !== undefined) update(at, withProvider(current, provider));
+		else edit([...draft, withProvider({ kind: "latest", enabled: false }, provider)]);
+	};
+	const addPattern = (kind: "exclude" | "only") => {
+		const pattern = (kind === "exclude" ? exclusionDraft : onlyDraft).trim();
+		if (pattern.length === 0) return setValidation(t(kind === "exclude" ? "blankExclusion" : "blankOnly"));
+		if (exclusionRegex(pattern) === undefined) return setValidation(t("invalidRegex"));
+		if (draft.some((entry) => entry.kind === kind && entry.pattern === pattern))
+			return setValidation(t("duplicateFilter"));
+		edit([...draft, { kind, enabled: true, pattern } as FilterSetting]);
+		if (kind === "exclude") setExclusionDraft("");
+		else setOnlyDraft("");
+	};
+	const addRecent = () => {
+		const source = monthsDraft.trim();
+		const months = Number(source);
+		if (!/^\d+$/.test(source) || !Number.isInteger(months) || months < 1 || months > 120)
+			return setValidation(t("invalidMonths"));
+		edit([...draft, { kind: "recent", enabled: true, months, basis: basisDraft }]);
+	};
+	const save = async () => {
+		const filters = draft.map((entry) => {
+			const normalized =
+				entry.kind === "latest" || entry.kind === "recent" ? entry : { ...entry, pattern: entry.pattern.trim() };
+			return withProvider(normalized, normalized.provider ?? "");
+		});
+		for (const entry of filters) {
+			if ((entry.kind === "exclude" || entry.kind === "only") && entry.pattern.length === 0)
+				return setValidation(t(entry.kind === "exclude" ? "blankExclusion" : "blankOnly"));
+			if ((entry.kind === "exclude" || entry.kind === "only") && exclusionRegex(entry.pattern) === undefined)
+				return setValidation(t("invalidRegex"));
+			if (entry.kind === "recent" && (!Number.isInteger(entry.months) || entry.months < 1 || entry.months > 120))
+				return setValidation(t("invalidMonths"));
+			if (entry.provider !== undefined && exclusionRegex(entry.provider) === undefined)
+				return setValidation(t("invalidProvider"));
+		}
+		const keys = filters.flatMap((entry) =>
+			entry.kind === "exclude" || entry.kind === "only" ? [`${entry.kind}\n${entry.pattern}`] : [],
+		);
+		if (new Set(keys).size !== keys.length) return setValidation(t("duplicateFilter"));
+		const result = await action.run((ctx) => setSaved({ filters }, ctx));
+		if (result.kind === "done") {
+			setDraft(filters);
+			setDirty(false);
+			setValidation(undefined);
+		}
+	};
+	const cancel = () => {
+		setDraft(saved.filters);
+		setExclusionDraft("");
+		setOnlyDraft("");
+		setMonthsDraft("6");
+		setBasisDraft("released");
+		setDirty(false);
+		setValidation(undefined);
+	};
+	const latest = draft.find((entry) => entry.kind === "latest");
+	const changed =
+		dirty || exclusionDraft.length > 0 || onlyDraft.length > 0 || monthsDraft !== "6" || basisDraft !== "released";
+
+	return (
+		<Stack gap="small" data-model-filters="">
+			<Text>{named.label}</Text>
+			<RowNote>{named.description}</RowNote>
+			<RowNote>{t("settingsNote")}</RowNote>
+			<RowList>
+				<SwitchRow
+					checked={latest?.enabled ?? false}
+					data={{ "data-latest-enabled": "" }}
+					description={t("latestDescription")}
+					label={t("latestLabel")}
+					onChange={setLatest}
+				/>
+			</RowList>
+			<Input
+				aria-label={t("latestProviderLabel")}
+				data-latest-provider=""
+				onChange={(event) => setLatestProvider(event.currentTarget.value)}
+				placeholder={t("providerPlaceholder")}
+				value={latest?.provider ?? ""}
+			/>
+			<RowNote>{t("providerDescription")}</RowNote>
+			{draft.map((entry, index) =>
+				entry.kind === "latest" ? null : (
+					<Stack
+						gap="xxSmall"
+						data-filter-index={index}
+						key={entry.kind === "recent" ? `recent-${index}` : `${entry.kind}-${entry.pattern}`}
+					>
+						<RowList>
+							<SwitchRow
+								checked={entry.enabled}
+								data={{ "data-filter-enabled": String(index) }}
+								description={t(
+									entry.kind === "recent"
+										? "recentDescription"
+										: entry.kind === "exclude"
+											? "excludeDescription"
+											: "onlyDescription",
+								)}
+								label={
+									entry.kind === "recent"
+										? `${entry.months} ${t("monthsLabel").toLowerCase()} · ${t(entry.basis === "released" ? "releasedBasis" : "updatedBasis")}`
+										: entry.pattern
+								}
+								onChange={(enabled) => update(index, { ...entry, enabled })}
+							/>
+						</RowList>
+						<Input
+							aria-label={t("providerLabel")}
+							data-provider-index={index}
+							onChange={(event) => update(index, withProvider(entry, event.currentTarget.value))}
+							placeholder={t("providerPlaceholder")}
+							value={entry.provider ?? ""}
+						/>
+						<div>
+							<Button
+								aria-label={`${t("removeFilter")} ${index + 1}`}
+								data-remove-filter={index}
+								iconStart={<DeleteIcon />}
+								onClick={() => edit(draft.filter((_, at) => at !== index))}
+								hierarchy="tertiary"
+							>
+								{t("removeFilter")}
+							</Button>
+						</div>
+					</Stack>
+				),
+			)}
+			<Stack direction="row" gap="xSmall" wrap="wrap">
+				<Input
+					aria-label={t("excludeLabel")}
+					data-exclusion-input=""
+					onChange={(event) => {
+						setExclusionDraft(event.currentTarget.value);
+						setValidation(undefined);
+					}}
+					placeholder={t("excludeLabel")}
+					value={exclusionDraft}
+				/>
+				<Button
+					data-add-exclusion=""
+					disabled={draft.length >= 100}
+					iconStart={<AddIcon />}
+					onClick={() => addPattern("exclude")}
+				>
+					{t("addExclusion")}
+				</Button>
+			</Stack>
+			<Stack direction="row" gap="xSmall" wrap="wrap">
+				<Input
+					aria-label={t("onlyLabel")}
+					data-only-input=""
+					onChange={(event) => {
+						setOnlyDraft(event.currentTarget.value);
+						setValidation(undefined);
+					}}
+					placeholder={t("onlyLabel")}
+					value={onlyDraft}
+				/>
+				<Button
+					data-add-only=""
+					disabled={draft.length >= 100}
+					iconStart={<AddIcon />}
+					onClick={() => addPattern("only")}
+				>
+					{t("addOnly")}
+				</Button>
+			</Stack>
+			<Stack direction="row" gap="xSmall" wrap="wrap">
+				<Input
+					aria-label={t("monthsLabel")}
+					data-recent-months=""
+					onChange={(event) => {
+						setMonthsDraft(event.currentTarget.value);
+						setValidation(undefined);
+					}}
+					placeholder="6"
+					value={monthsDraft}
+				/>
+				<select
+					aria-label={t("basisLabel")}
+					data-recent-basis=""
+					onChange={(event) => setBasisDraft(event.currentTarget.value as "released" | "updated")}
+					value={basisDraft}
+				>
+					<option value="released">{t("releasedBasis")}</option>
+					<option value="updated">{t("updatedBasis")}</option>
+				</select>
+				<Button data-add-recent="" disabled={draft.length >= 100} iconStart={<AddIcon />} onClick={addRecent}>
+					{t("addRecent")}
+				</Button>
+			</Stack>
+			<Stack direction="row" gap="xSmall">
+				<Button
+					data-save-filters=""
+					disabled={!dirty || action.pending}
+					hierarchy="primary"
+					onClick={save}
+					pending={action.pending}
+				>
+					{t("saveFilters")}
+				</Button>
+				<Button data-cancel-filters="" disabled={!changed || action.pending} onClick={cancel}>
+					{t("cancelChanges")}
+				</Button>
+			</Stack>
+			<ErrorLine text={validation ?? action.error} />
+		</Stack>
+	);
+}
