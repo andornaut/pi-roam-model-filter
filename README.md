@@ -78,12 +78,12 @@ This is our current rule order as a complete, copy-paste example. It keeps the M
     {
       "kind": "latest",
       "enabled": true,
-      "provider": "^(?!llama\\.cpp$).*"
+      "provider": "^(?!llama\\.cpp$)"
     },
     {
       "kind": "only",
       "enabled": true,
-      "provider": "^(?!mistral$|llama\\.cpp$).*",
+      "provider": "^(?!(?:mistral|llama\\.cpp)$)",
       "pattern": "(?:^|[^a-z])(?:fable|opus|sonnet|haiku|astra|sol|terra|luna)(?:$|[^a-z])"
     },
     {
@@ -102,7 +102,7 @@ This is our current rule order as a complete, copy-paste example. It keeps the M
 }
 ```
 
-The family allowlist uses letter boundaries so `sol` does not match `console`. Mistral uses a positive only rule instead of a negative-lookahead rejection. The OpenAI and Anthropic allowlists are default-deny, so new families require explicit approval; targeted exclusions such as Healthcare are layered on top.
+The provider lookaheads omit a trailing `.*` because only a boolean match is needed; the family scope also shares one end anchor across its alternatives. The family allowlist uses letter boundaries so `sol` does not match `console`. Mistral uses a positive only rule instead of a negative-lookahead rejection. The OpenAI and Anthropic allowlists are default-deny, so new families require explicit approval; targeted exclusions such as Healthcare are layered on top.
 
 With these rules:
 

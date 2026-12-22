@@ -6,6 +6,7 @@
 - Limit filtering to ModelPicker choices; Change model… and `@` mentions remain unfiltered.
 - Use public npm `1.11.0` dependencies and add reactive picker, live-preference and current-selection tests.
 - Match the sibling README structure and sanitize configuration outcomes and policy examples.
+- Simplify provider-scope lookaheads without changing their exact matching behavior.
 
 ## [0.1.0]
 

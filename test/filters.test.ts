@@ -182,6 +182,37 @@ describe("provider scopes and only filters", () => {
 		assert.equal(included(settings, 0, mistral), false, "other providers still apply latest");
 	});
 
+	it("simplifies provider lookaheads without changing their matches", () => {
+		const names = [
+			"",
+			"mistral",
+			"Mistral",
+			"mistral-secondary",
+			"llama.cpp",
+			"llama.cpp-secondary",
+			"anthropic",
+			"openai",
+		];
+		for (const name of names) {
+			const row: ProviderRows = { ...provider, name, providerName: name };
+			const oldLatest: FilterSettings = {
+				filters: [{ kind: "latest", enabled: true, provider: "^(?!llama\\.cpp$).*" }],
+			};
+			const newLatest: FilterSettings = {
+				filters: [{ kind: "latest", enabled: true, provider: "^(?!llama\\.cpp$)" }],
+			};
+			assert.equal(included(oldLatest, 0, row), included(newLatest, 0, row), `latest scope: ${name}`);
+
+			const oldOnly: FilterSettings = {
+				filters: [{ kind: "only", enabled: true, provider: "^(?!mistral$|llama\\.cpp$).*", pattern: "no-match" }],
+			};
+			const newOnly: FilterSettings = {
+				filters: [{ kind: "only", enabled: true, provider: "^(?!(?:mistral|llama\\.cpp)$)", pattern: "no-match" }],
+			};
+			assert.equal(included(oldOnly, 0, row), included(newOnly, 0, row), `only scope: ${name}`);
+		}
+	});
+
 	it("matches provider type names as well as account names", () => {
 		const settings: FilterSettings = {
 			filters: [{ kind: "exclude", enabled: true, provider: "^provider$", pattern: "^Another" }],
@@ -220,7 +251,7 @@ describe("the requested provider configuration", () => {
 	it("keeps Mistral 5 and all llama.cpp models, allows named families and excludes OpenAI Healthcare", () => {
 		const settings: FilterSettings = {
 			filters: [
-				{ kind: "latest", enabled: true, provider: "^(?!llama\\.cpp$).*" },
+				{ kind: "latest", enabled: true, provider: "^(?!llama\\.cpp$)" },
 				{
 					kind: "only",
 					enabled: true,
@@ -230,7 +261,7 @@ describe("the requested provider configuration", () => {
 				{
 					kind: "only",
 					enabled: true,
-					provider: "^(?!mistral$|llama\\.cpp$).*",
+					provider: "^(?!(?:mistral|llama\\.cpp)$)",
 					pattern: "(?:^|[^a-z])(?:fable|opus|sonnet|haiku|astra|sol|terra|luna)(?:$|[^a-z])",
 				},
 				{
