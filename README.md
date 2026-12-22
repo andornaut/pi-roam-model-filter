@@ -48,7 +48,7 @@ Open **Preferences → Models → Model filters**:
 
 Model patterns are case-insensitive JavaScript regexes tested against both the model id and display name. Blank, invalid and duplicate patterns are rejected in the form. An invalid pattern already in stored data is skipped without breaking other filters or hiding every model.
 
-Provider regexes are also case-insensitive and are tested against both the provider account name and provider type name. Blank means every provider. A nonmatching provider bypasses that entry, so negative scopes such as `^(?!llama\.cpp$).*` can exempt a provider. Prefixes such as `^mistral` work as ordinary regexes. Invalid stored provider patterns skip only their entry.
+Provider regexes are also case-insensitive and are tested against both the provider account name and provider type name. Blank means every provider. A nonmatching provider bypasses that entry, so negative scopes such as `^(?!llama\.cpp$)` and `^(?!(?:mistral|llama\.cpp)$)` can exempt one or more exact provider names. A trailing `.*` is unnecessary for boolean matching. Prefixes such as `^mistral` work as ordinary regexes. Invalid stored provider patterns skip only their entry.
 
 ### Latest-family rules
 
