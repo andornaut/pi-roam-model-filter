@@ -101,10 +101,7 @@ const kindSelect = () =>
   document.querySelector<HTMLSelectElement>("[data-add-filter-kind]")!;
 const addProvider = () =>
   document.querySelector<HTMLInputElement>("[data-add-provider]");
-const choose = async (
-  on: PageStandIns,
-  kind: "exclude" | "only" | "recent",
-) => {
+const choose = async (on: PageStandIns, kind: "exclude" | "only") => {
   await on.user.selectOptions(kindSelect(), kind);
 };
 
@@ -224,45 +221,6 @@ it("labels and saves provider-scoped latest and only filters and rejects invalid
   assert.deepEqual(on.errors, []);
 });
 
-it("adds and saves a provider-scoped recent filter and validates its month window", async () => {
-  const on = await opened();
-  await choose(on, "recent");
-  const months = document.querySelector<HTMLInputElement>(
-    "[data-recent-months]",
-  )!;
-  await on.user.clear(months);
-  await on.user.type(months, "0");
-  await on.user.click(button("[data-add-filter]"));
-  await on.screen.findByText("Months must be a whole number from 1 to 120.");
-  assert.equal(document.querySelector("[data-filter-index]"), null);
-
-  await on.user.clear(months);
-  await on.user.type(months, "6");
-  await on.user.selectOptions(
-    document.querySelector<HTMLSelectElement>("[data-recent-basis]")!,
-    "updated",
-  );
-  await on.user.type(addProvider()!, "^anthropic$");
-  await on.user.click(button("[data-add-filter]"));
-  await on.screen.findByText(/6 months/);
-  assert.equal(kindSelect().value, "");
-  await on.user.click(button("[data-save-filters]"));
-  await waitFor(() => assert.equal(writes().length, 1));
-  assert.deepEqual(saved(), {
-    filters: [
-      { kind: "latest", enabled: true },
-      {
-        kind: "recent",
-        enabled: true,
-        provider: "^anthropic$",
-        months: 6,
-        basis: "updated",
-      },
-    ],
-  });
-  assert.deepEqual(on.errors, []);
-});
-
 it("follows an outside shared Settings update while the draft is clean", async () => {
   const on = await opened();
   stored!.set([{ kind: "exclude", enabled: true, pattern: "^Outside \\d+$" }]);
@@ -276,20 +234,22 @@ it("follows an outside shared Settings update while the draft is clean", async (
 it("shows fields for the chosen type and resets the add form after submit", async () => {
   const on = await opened();
   assert.equal(kindSelect().value, "");
+  assert.deepEqual(
+    [...kindSelect().options].map((option) => option.value),
+    ["", "exclude", "only"],
+  );
   assert.equal(
     document.querySelector("[data-add-filter-title]")?.tagName,
     "H3",
   );
   assert.equal(input(), null);
   assert.equal(document.querySelector("[data-only-input]"), null);
-  assert.equal(document.querySelector("[data-recent-months]"), null);
   assert.equal(addProvider(), null);
   assert.equal(button("[data-add-filter]").disabled, true);
 
   await choose(on, "exclude");
   assert.ok(input());
   assert.ok(addProvider());
-  assert.equal(document.querySelector("[data-recent-months]"), null);
   assert.equal(button("[data-add-filter]").disabled, false);
   await on.user.type(addProvider()!, "[[");
   await on.user.click(button("[data-add-filter]"));
@@ -323,10 +283,6 @@ it("names filter types and places rules only between complete filters", async ()
   await on.user.click(button("[data-add-filter]"));
   await on.screen.findByText("Hide matching model IDs or names.");
   assert.equal(kindSelect().value, "");
-  await choose(on, "recent");
-  await on.user.click(button("[data-add-filter]"));
-  await on.screen.findByText(/6 months/);
-  assert.equal(kindSelect().value, "");
 
   const latest = document.querySelector<HTMLElement>("[data-latest-filter]")!;
   assert.equal(within(latest).getByText("Latest versions only").tagName, "H3");
@@ -335,10 +291,9 @@ it("names filter types and places rules only between complete filters", async ()
   const entries = [
     ...document.querySelectorAll<HTMLElement>("[data-filter-index]"),
   ];
-  assert.equal(entries.length, 3);
+  assert.equal(entries.length, 2);
   within(entries[0]!).getByText("Only filter");
   within(entries[1]!).getByText("Exclusion filter");
-  within(entries[2]!).getByText("Recent models");
   for (const entry of entries) {
     assert.ok(entry.querySelector("[data-filter-header]"));
     assert.equal(

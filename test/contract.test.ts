@@ -1,5 +1,5 @@
-// Shared filter schemas, the unchanged legacy preference reads and the installation Settings seed: old personal values
-// remain readable for export, while the active seed exactly matches Andornaut's documented current filters.
+// Shared filter schemas, supported legacy preference reads and the installation Settings seed. Removed kinds fall
+// back to the legacy default, while the active seed exactly matches Andornaut's documented current filters.
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -30,13 +30,6 @@ describe("the inactive legacy model-filter preference", () => {
             pattern: "old",
           },
           { kind: "only", enabled: true, pattern: "opus|sonnet" },
-          {
-            kind: "recent",
-            enabled: true,
-            provider: "^anthropic$",
-            months: 6,
-            basis: "updated",
-          },
         ],
       }),
       undefined,
@@ -57,14 +50,12 @@ describe("the inactive legacy model-filter preference", () => {
     assert.ok(
       checkValue(FilterSettings, {
         filters: [
-          { kind: "recent", enabled: true, months: 0, basis: "released" },
-        ],
-      }),
-    );
-    assert.ok(
-      checkValue(FilterSettings, {
-        filters: [
-          { kind: "recent", enabled: true, months: 6, basis: "unknown" },
+          {
+            kind: "recent",
+            enabled: true,
+            months: 6,
+            basis: "updated",
+          },
         ],
       }),
     );
@@ -97,6 +88,23 @@ describe("the inactive legacy model-filter preference", () => {
         value: { filters: [{ kind: "exclude", pattern: "" }] },
       }),
       DEFAULT_FILTERS,
+    );
+    assert.deepEqual(
+      readPreferenceValue(ModelFilters, {
+        version: 1,
+        value: {
+          filters: [
+            {
+              kind: "recent" as const,
+              enabled: true,
+              months: 6,
+              basis: "updated" as const,
+            },
+          ],
+        },
+      }),
+      DEFAULT_FILTERS,
+      "a removed kind falls back without deleting the stored personal value",
     );
   });
 });
@@ -134,13 +142,6 @@ describe("the installation-wide Settings declaration", () => {
           enabled: true,
           provider: "^openai$",
           pattern: "healthcare",
-        },
-        {
-          kind: "recent",
-          enabled: true,
-          provider: "^(?!llama\\.cpp$)",
-          months: 6,
-          basis: "updated",
         },
       ],
     });

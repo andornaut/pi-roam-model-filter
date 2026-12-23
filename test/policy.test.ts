@@ -1,11 +1,10 @@
-// The pure latest-family and age-cutoff policy: real Mistral id shapes, distinct variants, clear version families,
-// equal-version ties, conservative unknowns, explicit dates and option validation.
+// The pure latest-family policy: real Mistral id shapes, distinct variants, clear version families,
+// equal-version ties and conservative unknowns.
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-  explicitDate,
   hiddenModelIds,
   type ModelFilterOptions,
   type PolicyModel,
@@ -128,87 +127,6 @@ describe("latest-family filtering", () => {
     assert.deepEqual(
       input.map(({ model }) => model),
       ["foo-5-1", "foo-5-2", "foo-2501"],
-    );
-  });
-});
-
-describe("best-effort explicit dates", () => {
-  it("recognizes full dates in ids and display names without guessing ambiguous numbers", () => {
-    assert.deepEqual(explicitDate("foo-2026-03-01"), {
-      year: 2026,
-      month: 3,
-      day: 1,
-    });
-    assert.deepEqual(explicitDate("Model (2024-11-20)"), {
-      year: 2024,
-      month: 11,
-      day: 20,
-    });
-    assert.deepEqual(explicitDate("foo-20260301"), {
-      year: 2026,
-      month: 3,
-      day: 1,
-    });
-    assert.deepEqual(explicitDate("foo-2026.03.01"), {
-      year: 2026,
-      month: 3,
-      day: 1,
-    });
-    assert.deepEqual(explicitDate("foo-2603", true), { year: 2026, month: 3 });
-    assert.equal(explicitDate("Model 2603"), undefined);
-    assert.equal(explicitDate("foo-25-08", true), undefined);
-    assert.equal(explicitDate("foo-2026-02-30"), undefined);
-    assert.equal(explicitDate("foo-1899-01-01"), undefined);
-  });
-});
-
-describe("age cutoff", () => {
-  const now = new Date("2026-06-15T12:00:00Z");
-
-  it("compares recognized release months with a calendar-month cutoff", () => {
-    assert.deepEqual(
-      hidden(
-        [
-          "foo-2603",
-          "foo-2602",
-          "foo-2512",
-          "foo-20260301",
-          "foo-20260228",
-          "foo-2026-03-01",
-          "foo-2026-02-28",
-          "foo-latest",
-          "foo-1017",
-          "foo-9999",
-        ],
-        { latestOnly: false, maxAgeMonths: 3, now },
-      ),
-      ["foo-2026-02-28", "foo-20260228", "foo-2512", "foo-2602"],
-    );
-  });
-
-  it("does not guess dates from ambiguous suffixes", () => {
-    assert.deepEqual(
-      hidden(["foo-1017", "foo-9999", "foo-25-08", "foo-latest"], {
-        latestOnly: false,
-        maxAgeMonths: 3,
-        now,
-      }),
-      [],
-    );
-  });
-
-  it("validates its options", () => {
-    assert.throws(
-      () => hidden(["foo-2501"], { maxAgeMonths: -1, now }),
-      RangeError,
-    );
-    assert.throws(
-      () => hidden(["foo-2501"], { maxAgeMonths: 1.5, now }),
-      RangeError,
-    );
-    assert.throws(
-      () => hidden(["foo-2501"], { maxAgeMonths: 3, now: new Date("invalid") }),
-      RangeError,
     );
   });
 });

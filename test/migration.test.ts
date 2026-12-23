@@ -41,4 +41,24 @@ it("refuses malformed JSON, unsupported versions and invalid filter lists", () =
       ),
     /unsupported version or invalid filters/,
   );
+  assert.throws(
+    () =>
+      readFiltersExport(
+        JSON.stringify({
+          version: FILTER_EXPORT_VERSION,
+          value: {
+            filters: [
+              {
+                kind: "recent",
+                enabled: true,
+                months: 6,
+                basis: "updated",
+              },
+            ],
+          },
+        }),
+      ),
+    /unsupported version or invalid filters/,
+    "the removed Recent kind is refused even with otherwise valid fields",
+  );
 });

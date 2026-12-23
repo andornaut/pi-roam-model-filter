@@ -5,11 +5,9 @@ import {
   arr,
   bool,
   editor,
-  int,
   lit,
   method,
   obj,
-  oneOf,
   opt,
   type Static,
   str,
@@ -49,23 +47,8 @@ export const OnlyFilter = obj({
 });
 export type OnlyFilter = Static<typeof OnlyFilter>;
 
-/** Keep models inside a calendar-month window using a best-effort released or locally updated date. */
-export const RecentFilter = obj({
-  kind: lit("recent"),
-  enabled: bool(),
-  provider: ProviderScope,
-  months: int({ min: 1, max: 120 }),
-  basis: oneOf("released", "updated"),
-});
-export type RecentFilter = Static<typeof RecentFilter>;
-
 /** One entry in the filter list. */
-export const FilterSetting = union([
-  LatestFilter,
-  ExcludeFilter,
-  OnlyFilter,
-  RecentFilter,
-]);
+export const FilterSetting = union([LatestFilter, ExcludeFilter, OnlyFilter]);
 export type FilterSetting = Static<typeof FilterSetting>;
 
 /** The ordered filter entries, shared by the legacy preference and the active Settings thing. */
@@ -106,13 +89,6 @@ export const SEED_FILTERS: FilterSettings = {
       enabled: true,
       provider: "^openai$",
       pattern: "healthcare",
-    },
-    {
-      kind: "recent",
-      enabled: true,
-      provider: "^(?!llama\\.cpp$)",
-      months: 6,
-      basis: "updated",
     },
   ],
 };

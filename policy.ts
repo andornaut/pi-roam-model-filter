@@ -1,6 +1,6 @@
-// The model-list policy, pure and independent of Pi Roam: explicit latest aliases supersede numeric snapshots, clear
-// versions are compared within one family and variant, and an optional age cutoff recognizes only explicit dates.
-// Anything ambiguous stays visible: hiding a distinct model is worse than leaving an old one in the list.
+// The model-list policy, pure and independent of Pi Roam: explicit latest aliases supersede numeric snapshots and
+// clear versions are compared within one family and variant. Anything ambiguous stays visible: hiding a distinct
+// model is worse than leaving an old one in the list.
 
 /** The model fields the policy reads. Pi Roam's `ModelInfo` satisfies this shape. */
 export type PolicyModel = {
@@ -8,14 +8,10 @@ export type PolicyModel = {
   readonly name: string;
 };
 
-/** The policy's inputs. `now` is injectable for tests; the plugin uses the default latest-only policy. */
+/** The policy's inputs; the plugin uses the default latest-only policy. */
 export type ModelFilterOptions = {
   /** Hide superseded families and older clear versions. Default: true. */
   readonly latestOnly?: boolean;
-  /** Hide recognized release months before this many calendar months ago. Null/undefined: no age cutoff. */
-  readonly maxAgeMonths?: number | null;
-  /** The current time for the age cutoff, in UTC. Default: now. */
-  readonly now?: Date;
 };
 
 /** A model id canonicalized for comparisons; display names never determine family membership. */
@@ -80,95 +76,14 @@ function parsedVersion(
     : { family: match[1], variant: match[3] ?? "", version };
 }
 
-/** A conservative best-effort calendar date. Short `YYMM` ids have no known day. */
-export type ExplicitDate = {
-  readonly year: number;
-  readonly month: number;
-  readonly day?: number;
-};
-
-/** Whether a calendar day exists (the month is one-based here). */
-function validDay(year: number, month: number, day: number): boolean {
-  if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1) {
-    return false;
-  }
-  return day <= new Date(Date.UTC(year, month, 0)).getUTCDate();
-}
-
 /**
- * Parse an explicit full date in an id or display name. `shortSuffix` additionally recognizes a conservative `YYMM`
- * id suffix; four digits never mean `MMDD`. Invalid or ambiguous date-like text returns none.
- */
-export function explicitDate(
-  text: string,
-  shortSuffix = false,
-): ExplicitDate | undefined {
-  const separated =
-    /(?:^|[-_.:/(\s])(\d{4})[-_.](\d{2})[-_.](\d{2})(?=$|[-_.:/)\s])/.exec(
-      text,
-    );
-  if (separated !== null) {
-    const year = Number(separated[1]);
-    const month = Number(separated[2]);
-    const day = Number(separated[3]);
-    return validDay(year, month, day) ? { year, month, day } : undefined;
-  }
-  const compact = /(?:^|[-_.:/(\s])(\d{4})(\d{2})(\d{2})(?=$|[-_.:/)\s])/.exec(
-    text,
-  );
-  if (compact !== null) {
-    const year = Number(compact[1]);
-    const month = Number(compact[2]);
-    const day = Number(compact[3]);
-    return validDay(year, month, day) ? { year, month, day } : undefined;
-  }
-  if (!shortSuffix) {
-    return undefined;
-  }
-  const short = /(?:^|[-_.:/])(\d{2})(\d{2})$/.exec(text);
-  if (short === null) {
-    return undefined;
-  }
-  const year = 2000 + Number(short[1]);
-  const month = Number(short[2]);
-  return year <= 2100 && month >= 1 && month <= 12
-    ? { year, month }
-    : undefined;
-}
-
-/** A month as a single comparable integer. */
-export function monthNumber({
-  month,
-  year,
-}: {
-  year: number;
-  month: number;
-}): number {
-  return year * 12 + month - 1;
-}
-
-/**
- * The ids to hide from one provider's selection list. The default hides superseded models only; `maxAgeMonths` adds a
- * calendar-month cutoff. Unknown ids, invalid dates, variant families and equal newest versions stay visible.
+ * The ids to hide from one provider's selection list. Unknown ids, variant families and equal newest versions stay
+ * visible.
  */
 export function hiddenModelIds(
   models: readonly PolicyModel[],
-  {
-    latestOnly = true,
-    maxAgeMonths = null,
-    now = new Date(),
-  }: ModelFilterOptions = {},
+  { latestOnly = true }: ModelFilterOptions = {},
 ): ReadonlySet<string> {
-  if (
-    maxAgeMonths !== null &&
-    (!Number.isInteger(maxAgeMonths) || maxAgeMonths < 0)
-  ) {
-    throw new RangeError("maxAgeMonths must be a non-negative integer or null");
-  }
-  if (maxAgeMonths !== null && Number.isNaN(now.getTime())) {
-    throw new RangeError("now must be a valid Date");
-  }
-
   const ids = models.map(({ model }) => canonical(model));
   const hidden = new Set<string>();
   if (latestOnly) {
@@ -218,20 +133,6 @@ export function hiddenModelIds(
         if (compareVersions(one.version, newest) < 0) {
           hidden.add(one.original);
         }
-      }
-    }
-  }
-
-  if (maxAgeMonths !== null) {
-    const cutoff =
-      monthNumber({
-        year: now.getUTCFullYear(),
-        month: now.getUTCMonth() + 1,
-      }) - maxAgeMonths;
-    for (const [at, id] of ids.entries()) {
-      const released = explicitDate(id, true);
-      if (released !== undefined && monthNumber(released) < cutoff) {
-        hidden.add(models[at]!.model);
       }
     }
   }

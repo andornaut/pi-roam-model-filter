@@ -30,7 +30,7 @@ import type {
 import { exclusionRegex } from "./filters.ts";
 import { messages } from "./messages.ts";
 
-type AddKind = "" | "exclude" | "only" | "recent";
+type AddKind = "" | "exclude" | "only";
 
 const FULL_WIDTH = { width: "100%" } as const;
 
@@ -83,7 +83,7 @@ function FilterHeader({
   );
 }
 
-/** The Pi's provider-scoped latest, exclude, only and recent filters, edited as one draft. */
+/** The Pi's provider-scoped latest, exclude and only filters, edited as one draft. */
 export function ModelFilterForm({
   held,
   kept,
@@ -100,10 +100,6 @@ export function ModelFilterForm({
   const [providerDraft, setProviderDraft] = useState("");
   const [exclusionDraft, setExclusionDraft] = useState("");
   const [onlyDraft, setOnlyDraft] = useState("");
-  const [monthsDraft, setMonthsDraft] = useState("6");
-  const [basisDraft, setBasisDraft] = useState<"released" | "updated">(
-    "released",
-  );
   const [validation, setValidation] = useState<string>();
   const action = useAction(held);
   const { t } = useMessages(messages);
@@ -140,8 +136,6 @@ export function ModelFilterForm({
     setProviderDraft("");
     setExclusionDraft("");
     setOnlyDraft("");
-    setMonthsDraft("6");
-    setBasisDraft("released");
     setValidation(undefined);
   };
   const submitAdd = () => {
@@ -151,28 +145,6 @@ export function ModelFilterForm({
     const provider = providerDraft.trim();
     if (provider.length > 0 && exclusionRegex(provider) === undefined) {
       setValidation(t("invalidProvider"));
-      return;
-    }
-    if (addKind === "recent") {
-      const source = monthsDraft.trim();
-      const months = Number(source);
-      if (
-        !/^\d+$/.test(source) ||
-        !Number.isInteger(months) ||
-        months < 1 ||
-        months > 120
-      ) {
-        setValidation(t("invalidMonths"));
-        return;
-      }
-      edit([
-        ...draft,
-        withProvider(
-          { kind: "recent", enabled: true, months, basis: basisDraft },
-          providerDraft,
-        ),
-      ]);
-      resetAddForm();
       return;
     }
     const pattern = (addKind === "exclude" ? exclusionDraft : onlyDraft).trim();
@@ -205,7 +177,7 @@ export function ModelFilterForm({
     }
     const filters = draft.map((entry) => {
       const normalized =
-        entry.kind === "latest" || entry.kind === "recent"
+        entry.kind === "latest"
           ? entry
           : { ...entry, pattern: entry.pattern.trim() };
       return withProvider(normalized, normalized.provider ?? "");
@@ -225,15 +197,6 @@ export function ModelFilterForm({
         exclusionRegex(entry.pattern) === undefined
       ) {
         setValidation(t("invalidRegex"));
-        return;
-      }
-      if (
-        entry.kind === "recent" &&
-        (!Number.isInteger(entry.months) ||
-          entry.months < 1 ||
-          entry.months > 120)
-      ) {
-        setValidation(t("invalidMonths"));
         return;
       }
       if (
@@ -271,9 +234,7 @@ export function ModelFilterForm({
     addKind !== "" ||
     providerDraft.length > 0 ||
     exclusionDraft.length > 0 ||
-    onlyDraft.length > 0 ||
-    monthsDraft !== "6" ||
-    basisDraft !== "released";
+    onlyDraft.length > 0;
 
   return (
     <Stack
@@ -310,57 +271,37 @@ export function ModelFilterForm({
       </Stack>
       {draft.map((entry, index) =>
         entry.kind === "latest" ? null : (
-          <Fragment
-            key={
-              entry.kind === "recent"
-                ? `recent-${index}`
-                : `${entry.kind}-${entry.pattern}`
-            }
-          >
+          <Fragment key={`${entry.kind}-${entry.pattern}`}>
             <Separator data-filter-separator="" />
             <Stack gap="small" align="stretch" data-filter-index={index}>
               <FilterHeader
                 checked={entry.enabled}
                 data={{ "data-filter-enabled": String(index) }}
-                description={
-                  entry.kind === "recent"
-                    ? `${entry.months} ${t("monthsLabel").toLowerCase()} · ${t(
-                        entry.basis === "released"
-                          ? "releasedBasis"
-                          : "updatedBasis",
-                      )} — ${t("recentDescription")}`
-                    : t(
-                        entry.kind === "exclude"
-                          ? "excludeDescription"
-                          : "onlyDescription",
-                      )
-                }
-                label={
-                  entry.kind === "recent"
-                    ? t("recentLabel")
-                    : t(
-                        entry.kind === "exclude"
-                          ? "excludeFilterLabel"
-                          : "onlyFilterLabel",
-                      )
-                }
+                description={t(
+                  entry.kind === "exclude"
+                    ? "excludeDescription"
+                    : "onlyDescription",
+                )}
+                label={t(
+                  entry.kind === "exclude"
+                    ? "excludeFilterLabel"
+                    : "onlyFilterLabel",
+                )}
                 onChange={(enabled) => update(index, { ...entry, enabled })}
               />
-              {entry.kind === "recent" ? null : (
-                <Field.Root>
-                  <Field.Label>{t("modelRegexLabel")}</Field.Label>
-                  <Input
-                    aria-label={t("modelRegexLabel")}
-                    autoCapitalize="none"
-                    data-model-regex-index={index}
-                    placeholder={t("modelRegexPlaceholder")}
-                    readOnly
-                    spellCheck={false}
-                    style={FULL_WIDTH}
-                    value={entry.pattern}
-                  />
-                </Field.Root>
-              )}
+              <Field.Root>
+                <Field.Label>{t("modelRegexLabel")}</Field.Label>
+                <Input
+                  aria-label={t("modelRegexLabel")}
+                  autoCapitalize="none"
+                  data-model-regex-index={index}
+                  placeholder={t("modelRegexPlaceholder")}
+                  readOnly
+                  spellCheck={false}
+                  style={FULL_WIDTH}
+                  value={entry.pattern}
+                />
+              </Field.Root>
               <Field.Root>
                 <Field.Label>{t("providerLabel")}</Field.Label>
                 <Input
@@ -421,7 +362,6 @@ export function ModelFilterForm({
                 <option value="">{t("addFilterTypePlaceholder")}</option>
                 <option value="exclude">{t("excludeFilterLabel")}</option>
                 <option value="only">{t("onlyFilterLabel")}</option>
-                <option value="recent">{t("recentLabel")}</option>
               </select>
             </Field.Root>
             {addKind === "exclude" ? (
@@ -459,41 +399,6 @@ export function ModelFilterForm({
                   value={onlyDraft}
                 />
               </Field.Root>
-            ) : null}
-            {addKind === "recent" ? (
-              <Stack direction="row" gap="small" wrap="wrap">
-                <Field.Root>
-                  <Field.Label>{t("monthsLabel")}</Field.Label>
-                  <Input
-                    aria-label={t("monthsLabel")}
-                    data-recent-months=""
-                    onChange={(event) => {
-                      setMonthsDraft(event.currentTarget.value);
-                      setValidation(undefined);
-                    }}
-                    placeholder="6"
-                    style={FULL_WIDTH}
-                    value={monthsDraft}
-                  />
-                </Field.Root>
-                <Field.Root>
-                  <Field.Label>{t("basisLabel")}</Field.Label>
-                  <select
-                    aria-label={t("basisLabel")}
-                    data-recent-basis=""
-                    onChange={(event) =>
-                      setBasisDraft(
-                        event.currentTarget.value as "released" | "updated",
-                      )
-                    }
-                    style={FULL_WIDTH}
-                    value={basisDraft}
-                  >
-                    <option value="released">{t("releasedBasis")}</option>
-                    <option value="updated">{t("updatedBasis")}</option>
-                  </select>
-                </Field.Root>
-              </Stack>
             ) : null}
             {addKind === "" ? null : (
               <Field.Root>

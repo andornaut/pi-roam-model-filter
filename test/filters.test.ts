@@ -14,11 +14,9 @@ import { DEFAULT_FILTERS, type FilterSettings } from "../contract.ts";
 import {
   exclusionRegex,
   filterModelRows,
-  type FilterRuntime,
   filtersOf,
   matchesExclusion,
 } from "../filters.ts";
-import { createModelHistory } from "../history.ts";
 
 /** One catalog model with independent id and display-name text. */
 function model(id: string, name: string): ModelInfo {
@@ -48,9 +46,8 @@ function included(
   settings: FilterSettings,
   at: number,
   row: ProviderRows = provider,
-  runtime: FilterRuntime = {},
 ): boolean {
-  return filtersOf(settings, runtime).every((filter) =>
+  return filtersOf(settings).every((filter) =>
     filter.include(row.models[at]!, row, context),
   );
 }
@@ -458,143 +455,6 @@ describe("the requested provider configuration", () => {
     assert.deepEqual(
       openai.models.map((_, at) => included(settings, at, openai)),
       [true, false, true, false],
-    );
-  });
-});
-
-describe("best-effort recent filters", () => {
-  const now = new Date("2026-06-15T12:00:00Z");
-  const runtime = (): FilterRuntime => ({
-    now: () => now,
-    history: createModelHistory(),
-  });
-
-  it("uses full display-name dates and short id dates, and keeps unknown dates visible", () => {
-    const row: ProviderRows = {
-      ...provider,
-      models: [
-        model("foo", "Foo (2026-05-01)"),
-        model("bar-20260228", "Bar"),
-        model("baz-2603", "Baz"),
-        model("unknown", "Unknown"),
-      ],
-    };
-    const settings: FilterSettings = {
-      filters: [
-        { kind: "recent", enabled: true, months: 3, basis: "released" },
-      ],
-    };
-    assert.equal(included(settings, 0, row, runtime()), true);
-    assert.equal(included(settings, 1, row, runtime()), false);
-    assert.equal(
-      included(settings, 2, row, runtime()),
-      true,
-      "the cutoff calendar month is included",
-    );
-    assert.equal(
-      included(settings, 3, row, runtime()),
-      true,
-      "unknown dates fail open",
-    );
-  });
-
-  it("falls back to release date until a local definition actually changes", () => {
-    const settings: FilterSettings = {
-      filters: [{ kind: "recent", enabled: true, months: 6, basis: "updated" }],
-    };
-    const history = createModelHistory();
-    const clock = (): FilterRuntime => ({ now: () => now, history });
-    const original: ProviderRows = {
-      ...provider,
-      models: [model("foo-2501", "Foo")],
-    };
-    assert.equal(
-      included(settings, 0, original, clock()),
-      false,
-      "old release fallback, first sight is not update",
-    );
-
-    const changed: ProviderRows = {
-      ...original,
-      models: [model("foo-2501", "Foo changed")],
-    };
-    assert.equal(
-      included(settings, 0, changed, clock()),
-      true,
-      "the observed definition change is recent",
-    );
-  });
-
-  it("honors provider scope and fails open for an invalid clock", () => {
-    const settings: FilterSettings = {
-      filters: [
-        {
-          kind: "recent",
-          enabled: true,
-          provider: "^login$",
-          months: 1,
-          basis: "released",
-        },
-      ],
-    };
-    const row: ProviderRows = {
-      ...provider,
-      models: [model("foo-2501", "Foo")],
-    };
-    assert.equal(included(settings, 0, row, runtime()), false);
-    assert.equal(
-      included(
-        settings,
-        0,
-        { ...row, name: "Other", providerName: "Other" },
-        runtime(),
-      ),
-      true,
-    );
-    assert.equal(
-      included(settings, 0, row, {
-        now: () => new Date("invalid"),
-        history: createModelHistory(),
-      }),
-      true,
-    );
-  });
-
-  it("excludes llama.cpp from the configured recent filter scope", () => {
-    const settings: FilterSettings = {
-      filters: [
-        {
-          kind: "recent",
-          enabled: true,
-          provider: "^(?!llama\\.cpp$)",
-          months: 6,
-          basis: "updated",
-        },
-      ],
-    };
-    const row: ProviderRows = {
-      ...provider,
-      models: [model("foo-2501", "Foo")],
-    };
-    assert.equal(
-      included(
-        settings,
-        0,
-        { ...row, name: "llama.cpp", providerName: "llama.cpp" },
-        runtime(),
-      ),
-      true,
-      "llama.cpp bypasses the recent filter",
-    );
-    assert.equal(
-      included(
-        settings,
-        0,
-        { ...row, name: "Mistral", providerName: "Mistral" },
-        runtime(),
-      ),
-      false,
-      "an in-scope provider still applies the recent window",
     );
   });
 });

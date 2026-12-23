@@ -2,6 +2,13 @@
 
 **Status: shipped on 2026-12-23 in `646f30214a6a9c2322a8315ce1c5b6bb400fabf9`.** The procedures below are retained for future approved migrations and rollbacks. Runtime migration, installation, restart and rollout each require separate explicit approval.
 
+## Recent models removal — ck-0003
+
+- Andornaut explicitly approved removing the entire Recent models feature on 2026-12-23. The active entry was removed through the public Settings form before the new schema was applied; Latest, both Only entries and the Exclusion entry were verified unchanged after reload.
+- The pre-removal Settings export is `/home/andornaut/.local/state/pi/pis/default/model-filter-backups/pre-recent-removal-20261223T124336Z.json`, SHA-256 `80eb1123213b63d515793293d515b4f29a06159964985c58b055553f2c87777b`. It was validated against the pre-removal schema.
+- The separate history backup is `/home/andornaut/.local/state/pi/pis/default/model-filter-backups/pre-recent-removal-20261223T124336Z-history.json`, SHA-256 `097b4b41611f3236b1dce30fbecc18d8f4a6bd1bb0a30e194e5fec595b10330c`. The live local history cache was preserved untouched and is no longer read by the plugin.
+- The running pre-removal revision was `e954179b458da04c8c2ea1c4a1f686f711a304b0`. Current schemas and `readFiltersExport` intentionally reject the removed `recent` kind. Restoring a pre-removal export requires that plugin revision as well as the export; do not weaken the current schema to accept it.
+
 ## Rollout record
 
 - Andornaut explicitly approved shipping with “Ship it. Don't wait for approval” on 2026-12-23.

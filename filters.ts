@@ -7,20 +7,9 @@ import type {
   ProviderRows,
 } from "@earendil-works/pi-roam/v1/providers";
 
-import type {
-  FilterSetting,
-  FilterSettings,
-  RecentFilter,
-} from "./contract.ts";
-import { type ModelHistory, sharedModelHistory } from "./history.ts";
+import type { FilterSetting, FilterSettings } from "./contract.ts";
 import { modelFilterPlugin } from "./plugin.ts";
-import {
-  type ExplicitDate,
-  explicitDate,
-  hiddenModelIds,
-  monthNumber,
-  type PolicyModel,
-} from "./policy.ts";
+import { hiddenModelIds, type PolicyModel } from "./policy.ts";
 
 /** The choice a predicate is evaluating. The public picker does not expose workspace or agent context. */
 export type ModelChoiceFilterContext = {
@@ -93,65 +82,9 @@ function providerApplies(
   );
 }
 
-/** Injectable clock/history for tests; the web facet uses the current time and device-local shared history. */
-export type FilterRuntime = {
-  readonly now?: () => Date;
-  readonly history?: ModelHistory;
-};
-
-/** Full dates in either text field win over the more ambiguous short YYMM id suffix. */
-function releasedDate(model: PolicyModel): ExplicitDate | undefined {
-  return (
-    explicitDate(model.model) ??
-    explicitDate(model.name) ??
-    explicitDate(model.model, true)
-  );
-}
-
-/** Best-effort calendar-month inclusion. Unknown dates and an invalid clock fail open. */
-function includeRecent(
-  model: ModelInfo,
-  provider: ProviderRows,
-  entry: RecentFilter,
-  { history = sharedModelHistory(), now = () => new Date() }: FilterRuntime,
-): boolean {
-  const at = now();
-  if (!Number.isFinite(at.getTime())) {
-    return true;
-  }
-  try {
-    history.observe(provider, model, at);
-  } catch {
-    // History is only a best-effort cache; release-date fallback still works without it.
-  }
-  let updated: ExplicitDate | undefined;
-  try {
-    const timestamp = history.updatedAt(provider, model);
-    if (timestamp !== undefined) {
-      const date = new Date(timestamp);
-      updated = { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 };
-    }
-  } catch {
-    updated = undefined;
-  }
-  const date =
-    entry.basis === "updated"
-      ? (updated ?? releasedDate(model))
-      : releasedDate(model);
-  if (date === undefined) {
-    return true;
-  }
-  const currentMonth = monthNumber({
-    year: at.getUTCFullYear(),
-    month: at.getUTCMonth() + 1,
-  });
-  return monthNumber(date) >= currentMonth - entry.months;
-}
-
 /** The enabled entries as core predicates, in list order, with unique registry names. */
 export function filtersOf(
   settings: FilterSettings,
-  runtime: FilterRuntime = {},
 ): readonly ModelChoiceFilter[] {
   const filters: ModelChoiceFilter[] = [];
   for (const [index, entry] of settings.filters.entries()) {
@@ -166,19 +99,7 @@ export function filtersOf(
       continue;
     }
     const part = modelFilterPlugin.id(`${entry.kind}-${index}`);
-    // Recent entries observe definitions before another predicate can short-circuit the core's `every`. The
-    // 100-entry schema keeps these index orders (0…99) separate from the other entries (100…199).
-    const order = entry.kind === "recent" ? index : 100 + index;
-    if (entry.kind === "recent") {
-      filters.push({
-        part,
-        order,
-        include: (model, provider) =>
-          !providerApplies(entry, provider, providerScope) ||
-          includeRecent(model, provider, entry, runtime),
-      });
-      continue;
-    }
+    const order = 100 + index;
     if (entry.kind === "latest") {
       filters.push({
         part,

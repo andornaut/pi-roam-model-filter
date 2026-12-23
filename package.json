@@ -1,7 +1,7 @@
 {
   "name": "@andornaut/pi-roam-model-filter",
   "version": "0.1.0",
-  "description": "Installation-wide provider-scoped latest, regex and best-effort recent-date filters for Pi Roam's model selection lists.",
+  "description": "Installation-wide provider-scoped latest-version, regex exclusion and allowlist filters for Pi Roam's model selection lists.",
   "license": "MIT",
   "repository": {
     "type": "git",
