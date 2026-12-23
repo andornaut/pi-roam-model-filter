@@ -1,10 +1,40 @@
-// The server facet registers the personal preference's declaration and schema. Preference storage and live reads are
-// the preferences plugin's; this plugin owns only the filter list's meaning.
+// The active Pi-wide Settings thing and the legacy preference declaration. The preference remains registered only so a
+// separately approved migration can export its stored rows; this facet never reads, migrates or deletes those rows.
 
 import { defineFacet } from "@earendil-works/pi-roam/v1";
+import { thingServer } from "@earendil-works/pi-roam/v1/server";
 import { Preferences } from "@earendil-works/pi-roam/v1/server/preferences";
-import { ModelFilters } from "./contract.ts";
+import {
+  FilterSettings,
+  ModelFilters,
+  ModelFiltersKind,
+  SEED_FILTERS,
+} from "./contract.ts";
+import { modelFilterPlugin } from "./plugin.ts";
 
-export default defineFacet((_host, self) => {
+const FiltersValue = modelFilterPlugin.thingValue(ModelFiltersKind, "filters", {
+  version: 1,
+  schema: FilterSettings,
+  empty: SEED_FILTERS,
+});
+
+export default defineFacet((host, self) => {
   self.contribute(Preferences, [ModelFilters]);
+  thingServer(host, ModelFiltersKind, {
+    values: [FiltersValue],
+    implement: ({ thing, self }) => {
+      const value = FiltersValue.at(self, thing);
+      const stored = value.value;
+      return {
+        filters: () => self.derive([stored], ([now]) => now.filters),
+        configure: async (next, ctx) => {
+          await value.update(() => next, ctx);
+          return next;
+        },
+      };
+    },
+    making: async ({ thing, input }, ctx) => {
+      await FiltersValue.start(thing, input, ctx);
+    },
+  });
 });

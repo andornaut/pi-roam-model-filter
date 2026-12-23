@@ -18,15 +18,14 @@ import {
   type ProviderRows,
 } from "@earendil-works/pi-roam/v1/providers";
 import { AddThing, CheckIcon, ValueRow } from "@earendil-works/pi-roam/v1/web";
-import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import type {
   ModelPickerHandle,
   ModelPickerProps,
   ModelPickerVariant,
 } from "@earendil-works/pi-roam/v1/web/providers";
 import { type Ref, useImperativeHandle, useMemo, useState } from "react";
-import { ModelFilters } from "./contract.ts";
 import { filterModelRows, filtersOf } from "./filters.ts";
+import { useModelFiltersThing } from "./shared.ts";
 
 type ChoiceItem = {
   readonly key: string;
@@ -37,17 +36,24 @@ type ChoiceItem = {
 
 type ThinkingLevel = ModelChoice["thinking"];
 
-/** Reactive preference filtering for the public picker props. */
+/** Reactive installation-Settings filtering for the public picker props; unavailable Settings fail open. */
 export function useFilteredModels(
   models: readonly ProviderRows[] | undefined,
   choice: ModelChoice | null,
 ): readonly ProviderRows[] | undefined {
-  const [settings] = usePreference(ModelFilters);
-  const filters = useMemo(() => filtersOf(settings), [settings]);
+  const { hold, thing } = useModelFiltersThing();
+  const stored =
+    hold.kind === "ready" && thing !== undefined
+      ? hold.held.data.filters
+      : undefined;
+  const filters = useMemo(
+    () => (stored === undefined ? undefined : filtersOf({ filters: stored })),
+    [stored],
+  );
   return useMemo(
     () =>
-      models === undefined
-        ? undefined
+      models === undefined || filters === undefined
+        ? models
         : filterModelRows(models, filters, choice),
     [models, filters, choice],
   );

@@ -1,13 +1,7 @@
-// The personal Model filters form: a latest switch with optional provider scope, regex inputs that add exclude/only
-// entries, and labeled model/provider controls for each saved pattern. The whole draft is saved atomically.
+// The installation-wide Model filters form: a latest switch with optional provider scope, regex inputs that add
+// exclude/only entries, and labeled model/provider controls for each saved pattern. The whole draft is saved atomically.
 
-import {
-  Button,
-  Field,
-  Input,
-  Stack,
-  Text,
-} from "@earendil-works/elanor-react";
+import { Button, Field, Input, Stack } from "@earendil-works/elanor-react";
 import {
   AddIcon,
   DeleteIcon,
@@ -15,15 +9,16 @@ import {
   RowList,
   RowNote,
   SwitchRow,
+  type ThingSettingsProps,
   useAction,
   useMessages,
 } from "@earendil-works/pi-roam/v1/web";
-import {
-  type PreferenceControlProps,
-  usePreference,
-} from "@earendil-works/pi-roam/v1/web/preferences";
 import { useLayoutEffect, useState } from "react";
-import { type FilterSetting, ModelFilters } from "./contract.ts";
+import type {
+  FilterSetting,
+  MODEL_FILTERS_READ,
+  ModelFiltersKind,
+} from "./contract.ts";
 import { exclusionRegex } from "./filters.ts";
 import { messages } from "./messages.ts";
 
@@ -36,10 +31,15 @@ function withProvider(entry: FilterSetting, value: string): FilterSetting {
   return next;
 }
 
-/** The person's provider-scoped latest, exclude, only and recent filters, edited as one draft. */
-export function ModelFilterForm(named: PreferenceControlProps) {
-  const [saved, setSaved] = usePreference(ModelFilters);
-  const [draft, setDraft] = useState<readonly FilterSetting[]>(saved.filters);
+/** The Pi's provider-scoped latest, exclude, only and recent filters, edited as one draft. */
+export function ModelFilterForm({
+  held,
+  readOnly,
+  kept,
+}: ThingSettingsProps<typeof ModelFiltersKind, typeof MODEL_FILTERS_READ>) {
+  const stored = held.data.filters;
+  const configure = readOnly || kept !== null ? undefined : held.can.edit;
+  const [draft, setDraft] = useState<readonly FilterSetting[]>(stored);
   const [exclusionDraft, setExclusionDraft] = useState("");
   const [onlyDraft, setOnlyDraft] = useState("");
   const [monthsDraft, setMonthsDraft] = useState("6");
@@ -48,12 +48,12 @@ export function ModelFilterForm(named: PreferenceControlProps) {
   );
   const [dirty, setDirty] = useState(false);
   const [validation, setValidation] = useState<string>();
-  const action = useAction();
+  const action = useAction(held);
   const { t } = useMessages(messages);
 
   useLayoutEffect(() => {
-    if (!dirty) setDraft(saved.filters);
-  }, [saved, dirty]);
+    if (!dirty) setDraft(stored);
+  }, [stored, dirty]);
 
   const edit = (next: readonly FilterSetting[]) => {
     setDraft(next);
@@ -108,6 +108,7 @@ export function ModelFilterForm(named: PreferenceControlProps) {
     ]);
   };
   const save = async () => {
+    if (configure === undefined) return;
     const filters = draft.map((entry) => {
       const normalized =
         entry.kind === "latest" || entry.kind === "recent"
@@ -148,7 +149,9 @@ export function ModelFilterForm(named: PreferenceControlProps) {
     );
     if (new Set(keys).size !== keys.length)
       return setValidation(t("duplicateFilter"));
-    const result = await action.run((ctx) => setSaved({ filters }, ctx));
+    const result = await action.run((ctx) =>
+      configure.configure({ filters }, ctx),
+    );
     if (result.kind === "done") {
       setDraft(filters);
       setDirty(false);
@@ -156,7 +159,7 @@ export function ModelFilterForm(named: PreferenceControlProps) {
     }
   };
   const cancel = () => {
-    setDraft(saved.filters);
+    setDraft(stored);
     setExclusionDraft("");
     setOnlyDraft("");
     setMonthsDraft("6");
@@ -173,10 +176,10 @@ export function ModelFilterForm(named: PreferenceControlProps) {
     basisDraft !== "released";
 
   return (
-    <Stack gap="small" data-model-filters="">
-      <Text>{named.label}</Text>
-      <RowNote>{named.description}</RowNote>
+    <Stack gap="small" data-model-filters="" inert={configure === undefined}>
+      <RowNote>{t("preferenceDescription")}</RowNote>
       <RowNote>{t("settingsNote")}</RowNote>
+      {configure === undefined ? <RowNote>{t("readOnlyNote")}</RowNote> : null}
       <RowList>
         <SwitchRow
           checked={latest?.enabled ?? false}
@@ -359,7 +362,7 @@ export function ModelFilterForm(named: PreferenceControlProps) {
       <Stack direction="row" gap="xSmall">
         <Button
           data-save-filters=""
-          disabled={!dirty || action.pending}
+          disabled={configure === undefined || !dirty || action.pending}
           hierarchy="primary"
           onClick={save}
           pending={action.pending}
@@ -368,7 +371,7 @@ export function ModelFilterForm(named: PreferenceControlProps) {
         </Button>
         <Button
           data-cancel-filters=""
-          disabled={!changed || action.pending}
+          disabled={configure === undefined || !changed || action.pending}
           onClick={cancel}
         >
           {t("cancelChanges")}
