@@ -1,5 +1,6 @@
-// The Model filters form on page stand-ins: one latest switch and a dedicated regex input. Blank, invalid and duplicate
-// patterns are rejected, valid patterns are added and saved atomically, and toggle, remove, cancel and outside updates work.
+// The Model filters form on page stand-ins: labeled model/provider regex fields and a latest switch. Blank, invalid and
+// duplicate patterns are rejected, valid patterns are added and saved atomically, and toggle, remove, cancel and outside
+// updates work.
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, it } from "node:test";
@@ -13,7 +14,7 @@ import {
   type PageStandIns,
   pageStandIns,
 } from "@earendil-works/pi-roam/v1/testing/page";
-import { waitFor } from "@testing-library/dom";
+import { waitFor, within } from "@testing-library/dom";
 import {
   DEFAULT_FILTERS,
   type FilterSettings,
@@ -61,8 +62,9 @@ const saved = (): FilterSettings => {
 };
 
 it("rejects blank, invalid and duplicate regexes, then adds, trims and saves a valid pattern", async () => {
+  assert.equal(input(), page!.screen.getByLabelText("Model regex (exclusion)"));
   await page!.user.click(button("[data-add-exclusion]"));
-  await page!.screen.findByText("Exclusion regex cannot be blank.");
+  await page!.screen.findByText("Model regex (exclusion) cannot be blank.");
   assert.equal(writes().length, 0);
   assert.equal(document.querySelector("[data-filter-index]"), null);
 
@@ -75,7 +77,12 @@ it("rejects blank, invalid and duplicate regexes, then adds, trims and saves a v
   await page!.user.clear(input()!);
   await page!.user.type(input()!, "  ^Mistral Large \\d+$  ");
   await page!.user.click(button("[data-add-exclusion]"));
-  await page!.screen.findByText("^Mistral Large \\d+$");
+  await page!.screen.findByText("Exclude matching models");
+  assert.equal(
+    document.querySelector<HTMLInputElement>("[data-model-regex-index='1']")
+      ?.value,
+    "^Mistral Large \\d+$",
+  );
   assert.equal(input()?.value, "");
   await page!.user.type(input()!, "^Mistral Large \\d+$");
   await page!.user.click(button("[data-add-exclusion]"));
@@ -119,17 +126,29 @@ it("saves the latest toggle and removals, and cancel clears the regex draft", as
   assert.deepEqual(page!.errors, []);
 });
 
-it("saves provider-scoped latest and only filters and rejects invalid provider regexes", async () => {
+it("labels and saves provider-scoped latest and only filters and rejects invalid provider regexes", async () => {
   const latestProvider = document.querySelector<HTMLInputElement>(
     "[data-latest-provider]",
   )!;
+  assert.equal(
+    latestProvider,
+    page!.screen.getByLabelText("Provider regex for latest filter (optional)"),
+  );
   await page!.user.type(latestProvider, "^(?!llama\\.cpp$).*");
   const onlyInput =
     document.querySelector<HTMLInputElement>("[data-only-input]")!;
   await page!.user.type(onlyInput, "fable|opus");
   await page!.user.click(button("[data-add-only]"));
+  const onlyEntry = document.querySelector<HTMLElement>(
+    '[data-filter-index="1"]',
+  )!;
+  const modelRegex = within(onlyEntry).getByLabelText(
+    "Model regex",
+  ) as HTMLInputElement;
+  assert.equal(modelRegex.value, "fable|opus");
+  assert.equal(modelRegex.readOnly, true);
   await page!.user.type(
-    document.querySelector<HTMLInputElement>('[data-provider-index="1"]')!,
+    within(onlyEntry).getByLabelText("Provider regex (optional)"),
     "^anthropic$",
   );
   await page!.user.click(button("[data-save-filters]"));
@@ -197,7 +216,12 @@ it("follows an outside preference update while the draft is clean", async () => 
   page!.behavior.setPreference(ModelFilters, {
     filters: [{ kind: "exclude", enabled: true, pattern: "^Outside \\d+$" }],
   });
-  await page!.screen.findByText("^Outside \\d+$");
+  await page!.screen.findByText("Exclude matching models");
+  assert.equal(
+    document.querySelector<HTMLInputElement>("[data-model-regex-index='0']")
+      ?.value,
+    "^Outside \\d+$",
+  );
   assert.equal(input()?.value, "");
   assert.equal(writes().length, 0);
   assert.deepEqual(page!.errors, []);

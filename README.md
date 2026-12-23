@@ -41,11 +41,11 @@ Installation asks for confirmation; noninteractive use requires `--yes`. Apply e
 
 Open **Preferences → Models → Model filters**:
 
-- **Latest versions only** turns latest-family filtering on or off. Its optional provider regex limits where it applies.
-- **Exclusion regex** adds a rule that hides matching models. Choose **Add exclusion** to add it.
-- **Only regex** adds an allowlist rule that keeps only matching models where the rule applies. Choose **Add only filter** to add it.
+- **Latest versions only** turns latest-family filtering on or off. Its optional **provider regex** limits where it applies.
+- **Model regex (exclusion)** adds a rule that hides matching models. Choose **Add exclusion** to add it.
+- **Model regex (only)** adds an allowlist rule that keeps only matching models where the rule applies. Choose **Add only filter** to add it.
 - **Recent models** adds a calendar-month window with a **released** or **updated** date basis. Choose **Add recent filter** to add it.
-- Every entry has an enable switch, an optional provider regex and a remove button. **Save filters** writes the whole list atomically; **Cancel** discards the draft.
+- Every entry has an enable switch and an optional, separately labeled **provider regex**. Exclusion and allowlist entries also have a separately labeled **model regex**. **Save filters** writes the whole list atomically; **Cancel** discards the draft.
 
 Model patterns are case-insensitive JavaScript regexes tested against both the model id and display name. Blank, invalid and duplicate patterns are rejected in the form. An invalid pattern already in stored data is skipped without breaking other filters or hiding every model.
 

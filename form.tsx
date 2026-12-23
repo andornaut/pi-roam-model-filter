@@ -1,7 +1,13 @@
 // The personal Model filters form: a latest switch with optional provider scope, regex inputs that add exclude/only
-// entries, and provider/enable/remove controls for each saved pattern. The whole draft is saved atomically.
+// entries, and labeled model/provider controls for each saved pattern. The whole draft is saved atomically.
 
-import { Button, Input, Stack, Text } from "@earendil-works/elanor-react";
+import {
+  Button,
+  Field,
+  Input,
+  Stack,
+  Text,
+} from "@earendil-works/elanor-react";
 import {
   AddIcon,
   DeleteIcon,
@@ -180,14 +186,19 @@ export function ModelFilterForm(named: PreferenceControlProps) {
           onChange={setLatest}
         />
       </RowList>
-      <Input
-        aria-label={t("latestProviderLabel")}
-        data-latest-provider=""
-        onChange={(event) => setLatestProvider(event.currentTarget.value)}
-        placeholder={t("providerPlaceholder")}
-        value={latest?.provider ?? ""}
-      />
-      <RowNote>{t("providerDescription")}</RowNote>
+      <Field.Root>
+        <Field.Label>{t("latestProviderLabel")}</Field.Label>
+        <Input
+          aria-label={t("latestProviderLabel")}
+          autoCapitalize="none"
+          data-latest-provider=""
+          onChange={(event) => setLatestProvider(event.currentTarget.value)}
+          placeholder={t("providerPlaceholder")}
+          spellCheck={false}
+          value={latest?.provider ?? ""}
+        />
+        <Field.Description>{t("providerDescription")}</Field.Description>
+      </Field.Root>
       {draft.map((entry, index) =>
         entry.kind === "latest" ? null : (
           <Stack
@@ -213,20 +224,43 @@ export function ModelFilterForm(named: PreferenceControlProps) {
                 label={
                   entry.kind === "recent"
                     ? `${entry.months} ${t("monthsLabel").toLowerCase()} · ${t(entry.basis === "released" ? "releasedBasis" : "updatedBasis")}`
-                    : entry.pattern
+                    : t(
+                        entry.kind === "exclude"
+                          ? "excludeFilterLabel"
+                          : "onlyFilterLabel",
+                      )
                 }
                 onChange={(enabled) => update(index, { ...entry, enabled })}
               />
             </RowList>
-            <Input
-              aria-label={t("providerLabel")}
-              data-provider-index={index}
-              onChange={(event) =>
-                update(index, withProvider(entry, event.currentTarget.value))
-              }
-              placeholder={t("providerPlaceholder")}
-              value={entry.provider ?? ""}
-            />
+            {entry.kind === "recent" ? null : (
+              <Field.Root>
+                <Field.Label>{t("modelRegexLabel")}</Field.Label>
+                <Input
+                  aria-label={t("modelRegexLabel")}
+                  autoCapitalize="none"
+                  data-model-regex-index={index}
+                  placeholder={t("modelRegexPlaceholder")}
+                  readOnly
+                  spellCheck={false}
+                  value={entry.pattern}
+                />
+              </Field.Root>
+            )}
+            <Field.Root>
+              <Field.Label>{t("providerLabel")}</Field.Label>
+              <Input
+                aria-label={t("providerLabel")}
+                autoCapitalize="none"
+                data-provider-index={index}
+                onChange={(event) =>
+                  update(index, withProvider(entry, event.currentTarget.value))
+                }
+                placeholder={t("providerPlaceholder")}
+                spellCheck={false}
+                value={entry.provider ?? ""}
+              />
+            </Field.Root>
             <div>
               <Button
                 aria-label={`${t("removeFilter")} ${index + 1}`}
@@ -241,46 +275,56 @@ export function ModelFilterForm(named: PreferenceControlProps) {
           </Stack>
         ),
       )}
-      <Stack direction="row" gap="xSmall" wrap="wrap">
-        <Input
-          aria-label={t("excludeLabel")}
-          data-exclusion-input=""
-          onChange={(event) => {
-            setExclusionDraft(event.currentTarget.value);
-            setValidation(undefined);
-          }}
-          placeholder={t("excludeLabel")}
-          value={exclusionDraft}
-        />
-        <Button
-          data-add-exclusion=""
-          disabled={draft.length >= 100}
-          iconStart={<AddIcon />}
-          onClick={() => addPattern("exclude")}
-        >
-          {t("addExclusion")}
-        </Button>
-      </Stack>
-      <Stack direction="row" gap="xSmall" wrap="wrap">
-        <Input
-          aria-label={t("onlyLabel")}
-          data-only-input=""
-          onChange={(event) => {
-            setOnlyDraft(event.currentTarget.value);
-            setValidation(undefined);
-          }}
-          placeholder={t("onlyLabel")}
-          value={onlyDraft}
-        />
-        <Button
-          data-add-only=""
-          disabled={draft.length >= 100}
-          iconStart={<AddIcon />}
-          onClick={() => addPattern("only")}
-        >
-          {t("addOnly")}
-        </Button>
-      </Stack>
+      <Field.Root>
+        <Field.Label>{t("excludeLabel")}</Field.Label>
+        <Stack direction="row" gap="xSmall" wrap="wrap">
+          <Input
+            aria-label={t("excludeLabel")}
+            autoCapitalize="none"
+            data-exclusion-input=""
+            onChange={(event) => {
+              setExclusionDraft(event.currentTarget.value);
+              setValidation(undefined);
+            }}
+            placeholder={t("modelRegexPlaceholder")}
+            spellCheck={false}
+            value={exclusionDraft}
+          />
+          <Button
+            data-add-exclusion=""
+            disabled={draft.length >= 100}
+            iconStart={<AddIcon />}
+            onClick={() => addPattern("exclude")}
+          >
+            {t("addExclusion")}
+          </Button>
+        </Stack>
+      </Field.Root>
+      <Field.Root>
+        <Field.Label>{t("onlyLabel")}</Field.Label>
+        <Stack direction="row" gap="xSmall" wrap="wrap">
+          <Input
+            aria-label={t("onlyLabel")}
+            autoCapitalize="none"
+            data-only-input=""
+            onChange={(event) => {
+              setOnlyDraft(event.currentTarget.value);
+              setValidation(undefined);
+            }}
+            placeholder={t("modelRegexPlaceholder")}
+            spellCheck={false}
+            value={onlyDraft}
+          />
+          <Button
+            data-add-only=""
+            disabled={draft.length >= 100}
+            iconStart={<AddIcon />}
+            onClick={() => addPattern("only")}
+          >
+            {t("addOnly")}
+          </Button>
+        </Stack>
+      </Field.Root>
       <Stack direction="row" gap="xSmall" wrap="wrap">
         <Input
           aria-label={t("monthsLabel")}
