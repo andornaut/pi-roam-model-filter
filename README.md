@@ -18,27 +18,20 @@ Filter Pi Roam's ModelPicker lists with provider-scoped latest-version rules, re
 
 ## Requirements
 
-- Pi Roam `^1.11.0` from the public package
+- Pi Roam `^1.11.0`
 - Node.js `26.15.1` or later for development
 
 ## Installation
 
-The installation-wide storage change and future migrations require separate explicit approval. See the [export, seed and rollback runbook](./docs/installation-migration.md) for the procedures and the completed rollout record.
-
-From a local checkout, with Pi Roam running:
-
-```bash
-npm install --ignore-scripts
-pi-roam plugin install .
-```
-
-Once published, install from the repository instead:
+With Pi Roam running, install the plugin from this repository. The command asks for confirmation; noninteractive use requires `--yes`:
 
 ```bash
 pi-roam plugin install git:github.com/andornaut/pi-roam-model-filter
 ```
 
-Installation asks for confirmation; noninteractive use requires `--yes`. Apply edits with **Plugins → Apply** or `pi-roam apply`. After changing `package.json` or its lockfile, run `npm install --ignore-scripts` and restart Pi Roam. A foreground server started with `pi-roam server` must be restarted by its operator.
+Restart Pi Roam if the Plugins page requests it. A foreground server started with `pi-roam server` must be restarted by its operator.
+
+Installation-wide storage changes and future migrations require separate explicit approval. See the [export, seed and rollback procedures](./docs/installation-migration.md).
 
 ## Configuration
 
@@ -64,7 +57,7 @@ For example, `acme-model-latest` supersedes `acme-model-2508`, `acme-model-5-4` 
 
 ### Example: our current configuration
 
-This is our current rule order as a complete, copy-paste example and the candidate's `SEED_FILTERS` value. It keeps the Mistral 5 family and all llama.cpp models, applies latest-version filtering elsewhere, allows only the named families and excludes OpenAI Healthcare.
+This is our current rule order as a complete, copy-paste example and the `SEED_FILTERS` value. It keeps the Mistral 5 family and all llama.cpp models, applies latest-version filtering elsewhere, allows only the named families and excludes OpenAI Healthcare.
 
 ```json
 {
@@ -127,16 +120,16 @@ A `WeakMap` caches each raw catalog array's latest-family hidden ids until that 
 
 ## Developing
 
-Requires Node.js `26.15.1`, Make and Docker.
+Requires Node.js `26.15.1` or later, Make, Bash, Git, GNU coreutils/findutils and Docker. CI uses Docker `29.10.2`. Container checks follow the [container check contract](./docs/container-checks.md).
 
 ```bash
-make check  # Full validation
-make lint   # Static checks and documentation
+make check  # Static checks, all tests, markdownlint, ShellCheck and package dry run
+make lint   # Static checks, markdownlint and ShellCheck
 make test   # Unit and browser tests
 make build  # Package dry run
 ```
 
-For host-side checks:
+For host-side checks without containers:
 
 ```bash
 npm install --ignore-scripts
@@ -145,6 +138,13 @@ npm run format
 npm run check
 npm test
 npm run test:page
+```
+
+To install from a local checkout instead of the repository URL:
+
+```bash
+npm install --ignore-scripts
+pi-roam plugin install .
 ```
 
 ## License

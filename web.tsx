@@ -11,7 +11,7 @@ import {
 import { ModelPicker } from "@earendil-works/pi-roam/v1/web/providers";
 
 import { MODEL_FILTERS_READ, ModelFiltersKind } from "./contract.ts";
-import { ModelFilterForm } from "./form.tsx";
+import { ModelFilterForm } from "./filters-settings.tsx";
 import { messages } from "./messages.ts";
 import { ModelPickerReplacement } from "./model-picker.tsx";
 
