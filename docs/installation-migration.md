@@ -5,10 +5,11 @@
 ## Rollout record
 
 - Andornaut explicitly approved shipping with “Ship it. Don't wait for approval” on 2026-12-23.
-- Before installation, the live form's four enabled rules were exported as `pre-install-20261223T062323Z.json`, outside the repository. `readFiltersExport` validated the file and confirmed that it exactly matched `SEED_FILTERS`, so no overwrite was needed.
+- Before installation, the live form's four enabled rules were exported as `pre-install-20261223T062323Z.json`, outside the repository. `readFiltersExport` validated the file and confirmed that it exactly matched `SEED_FILTERS`, so no overwrite was needed. The backup file's SHA-256 is `b81d6387ff9eec8f72de9d4f5535b82f6c41266afaed9c30a4107fd2b9e9bc88`.
 - The reviewed candidate was merged as `646f30214a6a9c2322a8315ce1c5b6bb400fabf9`; dependencies were installed and the supervised Pi service restarted. The plugin reports `loaded` and its source reports `ready`.
+- Pi Roam Installation Settings observed automatic creation of one `andornaut.model-filter.settings` thing at `2026-12-23T06:21:26.269Z`. Its exact seed is `SEED_FILTERS` in `contract.ts`, also mirrored in `README.md`; the canonical `exportFilters(SEED_FILTERS)` SHA-256 is `666b2c9dd4690c088eb75e1f89a88a2d8731ffdde3dde3af8081d652db07abd0`.
 - Public thing discovery found exactly one shared Model filters thing. The central Installation Settings form matched the pre-install export field-for-field, and ModelPicker showed the approved families while preserving Mistral 5 Flash as the current choice.
-- Legacy preference rows were not written or deleted. The pre-install export remains preserved outside the repository. The current installed revision is `646f30214a6a9c2322a8315ce1c5b6bb400fabf9`; the personal-filter rollback designation remains `b34e7a675a535b52ab32189b1d19737b10b10d20`.
+- Legacy preference rows were not written or deleted. The pre-install export remains preserved outside the repository. The code merge is `646f30214a6a9c2322a8315ce1c5b6bb400fabf9`, and the final installed rollout-record revision is `b178f99e0323a2cc7a1b5e54a53dfc362725c060`; the personal-filter rollback designation remains `b34e7a675a535b52ab32189b1d19737b10b10d20`.
 
 ## Storage and invariants
 
