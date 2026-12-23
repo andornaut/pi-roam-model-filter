@@ -4,6 +4,7 @@
 import { defineFacet } from "@earendil-works/pi-roam/v1";
 import { thingServer } from "@earendil-works/pi-roam/v1/server";
 import { Preferences } from "@earendil-works/pi-roam/v1/server/preferences";
+
 import {
   FilterSettings,
   ModelFilters,
@@ -22,7 +23,7 @@ export default defineFacet((host, self) => {
   self.contribute(Preferences, [ModelFilters]);
   thingServer(host, ModelFiltersKind, {
     values: [FiltersValue],
-    implement: ({ thing, self }) => {
+    implement: ({ self, thing }) => {
       const value = FiltersValue.at(self, thing);
       const stored = value.value;
       return {
@@ -33,7 +34,7 @@ export default defineFacet((host, self) => {
         },
       };
     },
-    making: async ({ thing, input }, ctx) => {
+    making: async ({ input, thing }, ctx) => {
       await FiltersValue.start(thing, input, ctx);
     },
   });

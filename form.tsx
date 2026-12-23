@@ -1,5 +1,6 @@
 // The installation-wide Model filters form: a latest switch with optional provider scope, regex inputs that add
-// exclude/only entries, and labeled model/provider controls for each saved pattern. The whole draft is saved atomically.
+// exclude/only entries and labeled model/provider controls for each saved pattern.
+// The whole draft is saved atomically.
 
 import {
   Button,
@@ -19,7 +20,8 @@ import {
   useAction,
   useMessages,
 } from "@earendil-works/pi-roam/v1/web";
-import { Fragment, useId, useLayoutEffect, useState } from "react";
+import { Fragment, useId, useState } from "react";
+
 import type {
   FilterSetting,
   MODEL_FILTERS_READ,
@@ -36,18 +38,21 @@ const FULL_WIDTH = { width: "100%" } as const;
 function withProvider(entry: FilterSetting, value: string): FilterSetting {
   const next = { ...entry };
   const provider = value.trim();
-  if (provider.length > 0) next.provider = provider;
-  else delete next.provider;
+  if (provider.length > 0) {
+    next.provider = provider;
+  } else {
+    delete next.provider;
+  }
   return next;
 }
 
 /** A filter's type and enable switch, without a list row or a rule around its fields. */
 function FilterHeader({
-  label,
-  description,
   checked,
-  onChange,
   data,
+  description,
+  label,
+  onChange,
 }: {
   readonly label: string;
   readonly description: string;
@@ -81,12 +86,16 @@ function FilterHeader({
 /** The Pi's provider-scoped latest, exclude, only and recent filters, edited as one draft. */
 export function ModelFilterForm({
   held,
-  readOnly,
   kept,
+  readOnly,
 }: ThingSettingsProps<typeof ModelFiltersKind, typeof MODEL_FILTERS_READ>) {
   const stored = held.data.filters;
   const configure = readOnly || kept !== null ? undefined : held.can.edit;
-  const [draft, setDraft] = useState<readonly FilterSetting[]>(stored);
+  const [editedDraft, setEditedDraft] = useState<
+    readonly FilterSetting[] | null
+  >(null);
+  const draft = editedDraft ?? stored;
+  const dirty = editedDraft !== null;
   const [addKind, setAddKind] = useState<AddKind>("");
   const [providerDraft, setProviderDraft] = useState("");
   const [exclusionDraft, setExclusionDraft] = useState("");
@@ -95,18 +104,12 @@ export function ModelFilterForm({
   const [basisDraft, setBasisDraft] = useState<"released" | "updated">(
     "released",
   );
-  const [dirty, setDirty] = useState(false);
   const [validation, setValidation] = useState<string>();
   const action = useAction(held);
   const { t } = useMessages(messages);
 
-  useLayoutEffect(() => {
-    if (!dirty) setDraft(stored);
-  }, [stored, dirty]);
-
   const edit = (next: readonly FilterSetting[]) => {
-    setDraft(next);
-    setDirty(true);
+    setEditedDraft(next);
     setValidation(undefined);
   };
   const update = (at: number, entry: FilterSetting) =>
@@ -114,18 +117,23 @@ export function ModelFilterForm({
   const setLatest = (enabled: boolean) => {
     const at = draft.findIndex((entry) => entry.kind === "latest");
     const current = draft[at];
-    if (current?.kind === "latest") update(at, { ...current, enabled });
-    else edit([...draft, { kind: "latest", enabled }]);
+    if (current?.kind === "latest") {
+      update(at, { ...current, enabled });
+    } else {
+      edit([...draft, { kind: "latest", enabled }]);
+    }
   };
   const setLatestProvider = (provider: string) => {
     const at = draft.findIndex((entry) => entry.kind === "latest");
     const current = draft[at];
-    if (current !== undefined) update(at, withProvider(current, provider));
-    else
+    if (current !== undefined) {
+      update(at, withProvider(current, provider));
+    } else {
       edit([
         ...draft,
         withProvider({ kind: "latest", enabled: false }, provider),
       ]);
+    }
   };
   const resetAddForm = () => {
     setAddKind("");
@@ -137,10 +145,14 @@ export function ModelFilterForm({
     setValidation(undefined);
   };
   const submitAdd = () => {
-    if (addKind === "") return;
+    if (addKind === "") {
+      return;
+    }
     const provider = providerDraft.trim();
-    if (provider.length > 0 && exclusionRegex(provider) === undefined)
-      return setValidation(t("invalidProvider"));
+    if (provider.length > 0 && exclusionRegex(provider) === undefined) {
+      setValidation(t("invalidProvider"));
+      return;
+    }
     if (addKind === "recent") {
       const source = monthsDraft.trim();
       const months = Number(source);
@@ -149,8 +161,10 @@ export function ModelFilterForm({
         !Number.isInteger(months) ||
         months < 1 ||
         months > 120
-      )
-        return setValidation(t("invalidMonths"));
+      ) {
+        setValidation(t("invalidMonths"));
+        return;
+      }
       edit([
         ...draft,
         withProvider(
@@ -162,16 +176,20 @@ export function ModelFilterForm({
       return;
     }
     const pattern = (addKind === "exclude" ? exclusionDraft : onlyDraft).trim();
-    if (pattern.length === 0)
-      return setValidation(
-        t(addKind === "exclude" ? "blankExclusion" : "blankOnly"),
-      );
-    if (exclusionRegex(pattern) === undefined)
-      return setValidation(t("invalidRegex"));
+    if (pattern.length === 0) {
+      setValidation(t(addKind === "exclude" ? "blankExclusion" : "blankOnly"));
+      return;
+    }
+    if (exclusionRegex(pattern) === undefined) {
+      setValidation(t("invalidRegex"));
+      return;
+    }
     if (
       draft.some((entry) => entry.kind === addKind && entry.pattern === pattern)
-    )
-      return setValidation(t("duplicateFilter"));
+    ) {
+      setValidation(t("duplicateFilter"));
+      return;
+    }
     edit([
       ...draft,
       withProvider(
@@ -182,7 +200,9 @@ export function ModelFilterForm({
     resetAddForm();
   };
   const save = async () => {
-    if (configure === undefined) return;
+    if (configure === undefined) {
+      return;
+    }
     const filters = draft.map((entry) => {
       const normalized =
         entry.kind === "latest" || entry.kind === "recent"
@@ -194,48 +214,56 @@ export function ModelFilterForm({
       if (
         (entry.kind === "exclude" || entry.kind === "only") &&
         entry.pattern.length === 0
-      )
-        return setValidation(
+      ) {
+        setValidation(
           t(entry.kind === "exclude" ? "blankExclusion" : "blankOnly"),
         );
+        return;
+      }
       if (
         (entry.kind === "exclude" || entry.kind === "only") &&
         exclusionRegex(entry.pattern) === undefined
-      )
-        return setValidation(t("invalidRegex"));
+      ) {
+        setValidation(t("invalidRegex"));
+        return;
+      }
       if (
         entry.kind === "recent" &&
         (!Number.isInteger(entry.months) ||
           entry.months < 1 ||
           entry.months > 120)
-      )
-        return setValidation(t("invalidMonths"));
+      ) {
+        setValidation(t("invalidMonths"));
+        return;
+      }
       if (
         entry.provider !== undefined &&
         exclusionRegex(entry.provider) === undefined
-      )
-        return setValidation(t("invalidProvider"));
+      ) {
+        setValidation(t("invalidProvider"));
+        return;
+      }
     }
     const keys = filters.flatMap((entry) =>
       entry.kind === "exclude" || entry.kind === "only"
         ? [`${entry.kind}\n${entry.pattern}`]
         : [],
     );
-    if (new Set(keys).size !== keys.length)
-      return setValidation(t("duplicateFilter"));
+    if (new Set(keys).size !== keys.length) {
+      setValidation(t("duplicateFilter"));
+      return;
+    }
     const result = await action.run((ctx) =>
       configure.configure({ filters }, ctx),
     );
     if (result.kind === "done") {
-      setDraft(filters);
-      setDirty(false);
+      setEditedDraft(null);
       setValidation(undefined);
     }
   };
   const cancel = () => {
-    setDraft(stored);
+    setEditedDraft(null);
     resetAddForm();
-    setDirty(false);
   };
   const latest = draft.find((entry) => entry.kind === "latest");
   const changed =
@@ -296,7 +324,11 @@ export function ModelFilterForm({
                 data={{ "data-filter-enabled": String(index) }}
                 description={
                   entry.kind === "recent"
-                    ? `${entry.months} ${t("monthsLabel").toLowerCase()} · ${t(entry.basis === "released" ? "releasedBasis" : "updatedBasis")} — ${t("recentDescription")}`
+                    ? `${entry.months} ${t("monthsLabel").toLowerCase()} · ${t(
+                        entry.basis === "released"
+                          ? "releasedBasis"
+                          : "updatedBasis",
+                      )} — ${t("recentDescription")}`
                     : t(
                         entry.kind === "exclude"
                           ? "excludeDescription"

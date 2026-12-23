@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
+
 import {
   BACKGROUND_CONTEXT as context,
   type KeptFrom,
@@ -17,6 +18,7 @@ import {
 import { ThingPart } from "@earendil-works/pi-roam/v1/web";
 import { waitFor, within } from "@testing-library/dom";
 import type { ReactNode } from "react";
+
 import {
   DEFAULT_FILTERS,
   type FilterSetting,
@@ -32,9 +34,10 @@ const embedded = <ThingPart part="Settings" thing={settings} workspace={pi} />;
 let page: PageStandIns | undefined;
 let stored: ReturnType<typeof standInValue<FilterSetting[]>> | undefined;
 afterEach(async () => {
-  await page?.close(context);
+  const closing = page;
   page = undefined;
   stored = undefined;
+  await closing?.close(context);
 });
 
 /** Open the registered Settings part with a kind-discovered row and a live stand-in filter list. */
@@ -352,8 +355,9 @@ it("names filter types and places rules only between complete filters", async ()
   assert.equal(separators[0]!.previousElementSibling, latest);
   for (const [index, separator] of separators.entries()) {
     assert.equal(separator.nextElementSibling, entries[index]);
-    if (index > 0)
+    if (index > 0) {
       assert.equal(separator.previousElementSibling, entries[index - 1]);
+    }
   }
   assert.deepEqual(on.errors, []);
 });

@@ -24,6 +24,7 @@ import type {
   ModelPickerVariant,
 } from "@earendil-works/pi-roam/v1/web/providers";
 import { type Ref, useImperativeHandle, useMemo, useState } from "react";
+
 import { filterModelRows, filtersOf } from "./filters.ts";
 import { useModelFiltersThing } from "./shared.ts";
 
@@ -60,61 +61,70 @@ export function useFilteredModels(
 }
 
 /** The public token's replacement, contributed with `replaces: true` by the plugin web facet. */
-export function ModelPickerReplacement(props: ModelPickerProps) {
-  const models = useFilteredModels(props.models, props.value);
-  const current = findItem(models, props.value);
-  const thinking = props.value !== null && (current?.info.reasoning ?? true);
+export function ModelPickerReplacement({
+  addProvidersAt,
+  models: storedModels,
+  onChange,
+  onNone,
+  ref,
+  returnFocus,
+  value,
+  variant,
+}: ModelPickerProps) {
+  const models = useFilteredModels(storedModels, value);
+  const current = findItem(models, value);
+  const thinking = value !== null && (current?.info.reasoning ?? true);
 
-  if (props.onChange === undefined) {
-    const label = modelLabel(models, props.value, false);
-    if (props.variant === "rows")
+  if (onChange === undefined) {
+    const label = modelLabel(models, value, false);
+    if (variant === "rows") {
       return (
         <>
           <ValueRow label="Model" value={label} />
-          {thinking && props.value !== null ? (
-            <ValueRow label="Thinking" value={props.value.thinking} />
+          {thinking && value !== null ? (
+            <ValueRow label="Thinking" value={value.thinking} />
           ) : null}
         </>
       );
+    }
     return (
       <Stack direction="row" gap="xSmall" wrap="wrap">
         <Text>{label}</Text>
-        {thinking && props.value !== null ? (
-          <Text>{props.value.thinking}</Text>
-        ) : null}
+        {thinking && value !== null ? <Text>{value.thinking}</Text> : null}
       </Stack>
     );
   }
 
   const picker = (
     <ModelSelect
-      addProvidersAt={props.addProvidersAt}
+      addProvidersAt={addProvidersAt}
       models={models}
-      onChange={props.onChange}
-      onNone={props.onNone}
-      ref={props.ref}
-      returnFocus={props.returnFocus}
-      value={props.value}
-      variant={props.variant}
+      onChange={onChange}
+      onNone={onNone}
+      ref={ref}
+      returnFocus={returnFocus}
+      value={value}
+      variant={variant}
     />
   );
   const level =
-    thinking && props.value !== null ? (
+    thinking && value !== null ? (
       <ThinkingSelect
-        onChange={props.onChange}
-        returnFocus={props.returnFocus}
-        value={props.value}
-        variant={props.variant}
+        onChange={onChange}
+        returnFocus={returnFocus}
+        value={value}
+        variant={variant}
       />
     ) : null;
 
-  if (props.variant === "rows")
+  if (variant === "rows") {
     return (
       <>
         <ValueRow label="Model" control={picker} />
         {level === null ? null : <ValueRow label="Thinking" control={level} />}
       </>
     );
+  }
   return (
     <Stack direction="row" gap="xSmall" wrap="wrap" data-model-filter-picker="">
       {picker}
@@ -149,7 +159,9 @@ function ModelSelect({
   const selected = findItem(models, value);
   const found = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (needle.length === 0) return items;
+    if (needle.length === 0) {
+      return items;
+    }
     return items.filter((item) =>
       `${item.info.name} ${item.info.model} ${item.providerName}`
         .toLowerCase()
@@ -174,12 +186,13 @@ function ModelSelect({
   };
   const triggerVariant = variant === "ghost" ? "ghost" : "default";
 
-  if (models === undefined)
+  if (models === undefined) {
     return (
       <Button disabled data-providers-picker="loading">
         Loading models…
       </Button>
     );
+  }
 
   return (
     <>
@@ -192,23 +205,30 @@ function ModelSelect({
         value={selected ?? null}
         open={open}
         onOpenChange={(next) => {
-          if (next) setQuery("");
+          if (next) {
+            setQuery("");
+          }
           setOpen(next);
-          if (!next) returnFocus?.();
+          if (!next) {
+            returnFocus?.();
+          }
         }}
         onInputValueChange={setQuery}
         onValueChange={(item) => {
-          if (item === null) return;
+          if (item === null) {
+            return;
+          }
           const same =
             value !== null &&
             value.provider === item.provider &&
             value.model === item.info.model;
-          if (!same)
+          if (!same) {
             onChange({
               provider: item.provider,
               model: item.info.model,
               thinking: value?.thinking ?? "medium",
             });
+          }
           close();
         }}
       >
@@ -238,7 +258,9 @@ function ModelSelect({
                   type="button"
                   data-providers-no-model=""
                   onClick={() => {
-                    if (value !== null) onNone();
+                    if (value !== null) {
+                      onNone();
+                    }
                     close();
                   }}
                 >
@@ -310,11 +332,14 @@ function ThinkingSelect({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) returnFocus?.();
+        if (!next) {
+          returnFocus?.();
+        }
       }}
       onValueChange={(next) => {
-        if (next !== null && next !== value.thinking)
+        if (next !== null && next !== value.thinking) {
           onChange({ ...value, thinking: next });
+        }
         setOpen(false);
         returnFocus?.();
       }}
@@ -362,7 +387,9 @@ function ModelItem({ item }: { readonly item: ChoiceItem }) {
 }
 
 function flatItems(models: readonly ProviderRows[] | undefined): ChoiceItem[] {
-  if (models === undefined) return [];
+  if (models === undefined) {
+    return [];
+  }
   return models
     .flatMap((provider) =>
       provider.models.map((info) => ({
@@ -403,7 +430,9 @@ function findItem(
   models: readonly ProviderRows[] | undefined,
   value: ModelChoice | null,
 ): ChoiceItem | undefined {
-  if (value === null) return undefined;
+  if (value === null) {
+    return undefined;
+  }
   return flatItems(models).find(
     (item) =>
       item.provider === value.provider && item.info.model === value.model,
@@ -415,7 +444,9 @@ function modelLabel(
   value: ModelChoice | null,
   picking: boolean,
 ): string {
-  if (value === null) return picking ? "Choose a model" : "No model chosen";
+  if (value === null) {
+    return picking ? "Choose a model" : "No model chosen";
+  }
   const current = findItem(models, value);
   return current === undefined
     ? `${value.model} (${value.provider})`

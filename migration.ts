@@ -2,6 +2,7 @@
 // holds a Settings thing, writes storage or registers a runtime migration.
 
 import { checkValue, lit, obj, type Static } from "@earendil-works/pi-roam/v1";
+
 import {
   FilterSettings,
   type FilterSettings as FilterSettingsValue,
@@ -30,9 +31,10 @@ export function readFiltersExport(text: string): FilterSettingsValue {
   } catch {
     throw new Error("Model filter export is not valid JSON.");
   }
-  if (checkValue(FilterExport, decoded) !== undefined)
+  if (checkValue(FilterExport, decoded) !== undefined) {
     throw new Error(
       "Model filter export has an unsupported version or invalid filters.",
     );
+  }
   return (decoded as FilterExport).value;
 }

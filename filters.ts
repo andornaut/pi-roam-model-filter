@@ -6,6 +6,7 @@ import type {
   ModelInfo,
   ProviderRows,
 } from "@earendil-works/pi-roam/v1/providers";
+
 import type {
   FilterSetting,
   FilterSettings,
@@ -56,7 +57,9 @@ function includeLatest(model: ModelInfo, provider: ProviderRows): boolean {
 /** Compile a filter's JavaScript regex source, case-insensitively. Blank or invalid patterns return none. */
 export function exclusionRegex(pattern: string): RegExp | undefined {
   const source = pattern.trim();
-  if (source.length === 0) return undefined;
+  if (source.length === 0) {
+    return undefined;
+  }
   try {
     return new RegExp(source, "i");
   } catch {
@@ -81,8 +84,9 @@ function providerApplies(
   provider: ProviderRows,
   scope: RegExp | undefined,
 ): boolean {
-  if (entry.provider === undefined || entry.provider.trim().length === 0)
+  if (entry.provider === undefined || entry.provider.trim().length === 0) {
     return true;
+  }
   return (
     scope !== undefined &&
     (scope.test(provider.name) || scope.test(provider.providerName))
@@ -109,10 +113,12 @@ function includeRecent(
   model: ModelInfo,
   provider: ProviderRows,
   entry: RecentFilter,
-  { now = () => new Date(), history = sharedModelHistory() }: FilterRuntime,
+  { history = sharedModelHistory(), now = () => new Date() }: FilterRuntime,
 ): boolean {
   const at = now();
-  if (!Number.isFinite(at.getTime())) return true;
+  if (!Number.isFinite(at.getTime())) {
+    return true;
+  }
   try {
     history.observe(provider, model, at);
   } catch {
@@ -132,7 +138,9 @@ function includeRecent(
     entry.basis === "updated"
       ? (updated ?? releasedDate(model))
       : releasedDate(model);
-  if (date === undefined) return true;
+  if (date === undefined) {
+    return true;
+  }
   const currentMonth = monthNumber({
     year: at.getUTCFullYear(),
     month: at.getUTCMonth() + 1,
@@ -147,12 +155,16 @@ export function filtersOf(
 ): readonly ModelChoiceFilter[] {
   const filters: ModelChoiceFilter[] = [];
   for (const [index, entry] of settings.filters.entries()) {
-    if (!entry.enabled) continue;
+    if (!entry.enabled) {
+      continue;
+    }
     const scoped =
       entry.provider !== undefined && entry.provider.trim().length > 0;
     const providerScope = scoped ? exclusionRegex(entry.provider!) : undefined;
     // A malformed stored provider pattern skips only its entry, never the whole page or catalog.
-    if (scoped && providerScope === undefined) continue;
+    if (scoped && providerScope === undefined) {
+      continue;
+    }
     const part = modelFilterPlugin.id(`${entry.kind}-${index}`);
     // Recent entries observe definitions before another predicate can short-circuit the core's `every`. The
     // 100-entry schema keeps these index orders (0…99) separate from the other entries (100…199).
@@ -179,12 +191,16 @@ export function filtersOf(
     }
     const regex = exclusionRegex(entry.pattern);
     // A malformed stored model pattern must not break the page or hide every model: skip just that entry.
-    if (regex === undefined) continue;
+    if (regex === undefined) {
+      continue;
+    }
     filters.push({
       part,
       order,
       include: (model, provider) => {
-        if (!providerApplies(entry, provider, providerScope)) return true;
+        if (!providerApplies(entry, provider, providerScope)) {
+          return true;
+        }
         return entry.kind === "exclude"
           ? !matchesRegex(model, regex)
           : matchesRegex(model, regex);
@@ -200,7 +216,9 @@ export function filterModelRows(
   filters: readonly ModelChoiceFilter[],
   choice: ModelChoice | null,
 ): readonly ProviderRows[] {
-  if (filters.length === 0) return models;
+  if (filters.length === 0) {
+    return models;
+  }
   const context: ModelChoiceFilterContext = { choice };
   return models.map((provider) => ({
     ...provider,

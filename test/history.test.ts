@@ -3,11 +3,13 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+
 import type {
   ModelInfo,
   ProviderId,
   ProviderRows,
 } from "@earendil-works/pi-roam/v1/providers";
+
 import { createModelHistory, type HistoryStorage } from "../history.ts";
 
 function model(name = "Model"): ModelInfo {

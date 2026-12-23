@@ -3,12 +3,13 @@
 
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import {
-  Components,
   componentOf,
+  Components,
   SettingsIcon,
   thingPage,
 } from "@earendil-works/pi-roam/v1/web";
 import { ModelPicker } from "@earendil-works/pi-roam/v1/web/providers";
+
 import { MODEL_FILTERS_READ, ModelFiltersKind } from "./contract.ts";
 import { ModelFilterForm } from "./form.tsx";
 import { messages } from "./messages.ts";

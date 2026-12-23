@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
+
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import type {
@@ -19,6 +20,7 @@ import {
 } from "@earendil-works/pi-roam/v1/testing/page";
 import { ModelPicker } from "@earendil-works/pi-roam/v1/web/providers";
 import { waitFor } from "@testing-library/dom";
+
 import {
   DEFAULT_FILTERS,
   type FilterSetting,
@@ -56,8 +58,8 @@ function choice(index: number): ModelChoice {
 }
 
 function Probe({
-  value,
   rows = [provider],
+  value,
 }: {
   readonly value: ModelChoice | null;
   readonly rows?: readonly ProviderRows[];
@@ -70,9 +72,10 @@ const settings = ids.thing("settings", ModelFiltersKind);
 let page: PageStandIns | undefined;
 let stored: ReturnType<typeof standInValue<FilterSetting[]>> | undefined;
 afterEach(async () => {
-  await page?.close(context);
+  const closing = page;
   page = undefined;
   stored = undefined;
+  await closing?.close(context);
 });
 
 async function openPicker(

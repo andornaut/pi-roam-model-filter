@@ -3,8 +3,10 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+
 import { checkValue } from "@earendil-works/pi-roam/v1";
 import { readPreferenceValue } from "@earendil-works/pi-roam/v1/preferences";
+
 import {
   DEFAULT_FILTERS,
   FilterSettings,

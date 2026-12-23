@@ -39,7 +39,9 @@ function versionOf(text: string): number[] | undefined {
  * `codex` or `flash` is a different family and is never hidden by a latest alias for the base model.
  */
 function numericSuffix(id: string, base: string): number[] | undefined {
-  if (!id.startsWith(base)) return undefined;
+  if (!id.startsWith(base)) {
+    return undefined;
+  }
   const match = /^[-_.:/]v?(\d+(?:[-_.]\d+)*)$/.exec(id.slice(base.length));
   return match?.[1] === undefined ? undefined : versionOf(match[1]);
 }
@@ -51,7 +53,9 @@ function compareVersions(
 ): number {
   for (let at = 0; at < Math.max(left.length, right.length); at++) {
     const difference = (left[at] ?? 0) - (right[at] ?? 0);
-    if (difference !== 0) return difference;
+    if (difference !== 0) {
+      return difference;
+    }
   }
   return 0;
 }
@@ -67,7 +71,9 @@ function parsedVersion(
     /^(.*?)[-_.:/]v?(\d+(?:[-_.]\d+)+)(?:[-_.:]([a-z][a-z0-9-]*))?$/.exec(id);
   const match =
     multiple ?? /^(.*?)[-_.:/]v?(\d+)(?:[-_.:]([a-z][a-z0-9-]*))?$/.exec(id);
-  if (match?.[1] === undefined || match[2] === undefined) return undefined;
+  if (match?.[1] === undefined || match[2] === undefined) {
+    return undefined;
+  }
   const version = versionOf(match[2]);
   return version === undefined
     ? undefined
@@ -83,8 +89,9 @@ export type ExplicitDate = {
 
 /** Whether a calendar day exists (the month is one-based here). */
 function validDay(year: number, month: number, day: number): boolean {
-  if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1)
+  if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1) {
     return false;
+  }
   return day <= new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
@@ -115,9 +122,13 @@ export function explicitDate(
     const day = Number(compact[3]);
     return validDay(year, month, day) ? { year, month, day } : undefined;
   }
-  if (!shortSuffix) return undefined;
+  if (!shortSuffix) {
+    return undefined;
+  }
   const short = /(?:^|[-_.:/])(\d{2})(\d{2})$/.exec(text);
-  if (short === null) return undefined;
+  if (short === null) {
+    return undefined;
+  }
   const year = 2000 + Number(short[1]);
   const month = Number(short[2]);
   return year <= 2100 && month >= 1 && month <= 12
@@ -127,8 +138,8 @@ export function explicitDate(
 
 /** A month as a single comparable integer. */
 export function monthNumber({
-  year,
   month,
+  year,
 }: {
   year: number;
   month: number;
@@ -151,10 +162,12 @@ export function hiddenModelIds(
   if (
     maxAgeMonths !== null &&
     (!Number.isInteger(maxAgeMonths) || maxAgeMonths < 0)
-  )
+  ) {
     throw new RangeError("maxAgeMonths must be a non-negative integer or null");
-  if (maxAgeMonths !== null && Number.isNaN(now.getTime()))
+  }
+  if (maxAgeMonths !== null && Number.isNaN(now.getTime())) {
     throw new RangeError("now must be a valid Date");
+  }
 
   const ids = models.map(({ model }) => canonical(model));
   const hidden = new Set<string>();
@@ -165,8 +178,9 @@ export function hiddenModelIds(
     // An explicit latest alias supersedes every wholly numeric snapshot below its base, whatever their relative
     // version numbers say. Non-numeric suffixes are variants and stay.
     for (const [at, id] of ids.entries()) {
-      if (latestBases.some((base) => numericSuffix(id, base) !== undefined))
+      if (latestBases.some((base) => numericSuffix(id, base) !== undefined)) {
         hidden.add(models[at]!.model);
+      }
     }
 
     // Without an explicit alias, compare versions in the same family and variant. Equal newest versions all
@@ -176,10 +190,13 @@ export function hiddenModelIds(
       { original: string; version: number[] }[]
     >();
     for (const [at, id] of ids.entries()) {
-      if (latestBase(id) !== undefined || hidden.has(models[at]!.model))
+      if (latestBase(id) !== undefined || hidden.has(models[at]!.model)) {
         continue;
+      }
       const parsed = parsedVersion(id);
-      if (parsed === undefined) continue;
+      if (parsed === undefined) {
+        continue;
+      }
       const key = `${parsed.family}\n${parsed.variant}`;
       const family = families.get(key) ?? [];
       family.push({ original: models[at]!.model, version: parsed.version });
@@ -188,13 +205,20 @@ export function hiddenModelIds(
     for (const family of families.values()) {
       // A family containing only single integers is ambiguous and stays. Once a clear multi-part version
       // establishes the family, base integers compare too, with missing components read as zero.
-      if (family.length < 2 || family.every((one) => one.version.length === 1))
+      if (
+        family.length < 2 ||
+        family.every((one) => one.version.length === 1)
+      ) {
         continue;
+      }
       const newest = family.reduce((best, one) =>
         compareVersions(one.version, best.version) > 0 ? one : best,
       ).version;
-      for (const one of family)
-        if (compareVersions(one.version, newest) < 0) hidden.add(one.original);
+      for (const one of family) {
+        if (compareVersions(one.version, newest) < 0) {
+          hidden.add(one.original);
+        }
+      }
     }
   }
 
@@ -206,8 +230,9 @@ export function hiddenModelIds(
       }) - maxAgeMonths;
     for (const [at, id] of ids.entries()) {
       const released = explicitDate(id, true);
-      if (released !== undefined && monthNumber(released) < cutoff)
+      if (released !== undefined && monthNumber(released) < cutoff) {
         hidden.add(models[at]!.model);
+      }
     }
   }
   return hidden;

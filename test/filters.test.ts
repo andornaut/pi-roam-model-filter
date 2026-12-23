@@ -3,16 +3,18 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+
 import type {
   ModelInfo,
   ProviderId,
   ProviderRows,
 } from "@earendil-works/pi-roam/v1/providers";
+
 import { DEFAULT_FILTERS, type FilterSettings } from "../contract.ts";
 import {
   exclusionRegex,
-  type FilterRuntime,
   filterModelRows,
+  type FilterRuntime,
   filtersOf,
   matchesExclusion,
 } from "../filters.ts";
@@ -139,7 +141,7 @@ describe("filter composition", () => {
       ],
     };
     assert.deepEqual(
-      filtersOf(settings).map(({ part, order }) => ({ part, order })),
+      filtersOf(settings).map(({ order, part }) => ({ part, order })),
       [
         { part: "andornaut.model-filter.latest-1", order: 101 },
         { part: "andornaut.model-filter.exclude-2", order: 102 },

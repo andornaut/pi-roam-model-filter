@@ -10,10 +10,14 @@ export const messages = modelFilterPlugin.messages({
     tickRead: "Read the installation-wide model filters",
     tickEdit: "Edit the installation-wide model filters",
     readOnlyNote: "Read-only here. Edit at the Pi-root Settings thing.",
-    multipleSettings:
-      "More than one installation-wide Model filters Settings thing was found. Showing the full catalog until this is resolved.",
-    settingsNote:
-      "Only ModelPicker is filtered. The current choice and other model lists are unchanged. Missing or ambiguous Settings show all models.",
+    multipleSettings: [
+      "More than one installation-wide Model filters Settings thing was found.",
+      "Showing the full catalog until this is resolved.",
+    ].join(" "),
+    settingsNote: [
+      "Only ModelPicker is filtered. The current choice and other model lists are unchanged.",
+      "Missing or ambiguous Settings show all models.",
+    ].join(" "),
     latestLabel: "Latest versions only",
     latestDescription: "Hide superseded model versions.",
     latestProviderLabel: "Provider regex for latest filter (optional)",

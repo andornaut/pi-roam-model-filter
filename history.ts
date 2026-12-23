@@ -32,10 +32,12 @@ export type ModelHistory = {
 
 /** A stable JSON representation, so property insertion order does not look like a model change. */
 function stable(value: unknown): string {
-  if (value === null || typeof value !== "object")
+  if (value === null || typeof value !== "object") {
     return JSON.stringify(value) ?? "null";
-  if (Array.isArray(value))
+  }
+  if (Array.isArray(value)) {
     return `[${value.map((one) => stable(one)).join(",")}]`;
+  }
   const record = value as Record<string, unknown>;
   return `{${Object.keys(record)
     .sort()
@@ -49,8 +51,9 @@ function definitionHash(model: ModelInfo): string | undefined {
   try {
     const text = stable(model);
     let hash = 0x811c9dc5;
-    for (let at = 0; at < text.length; at++)
+    for (let at = 0; at < text.length; at++) {
       hash = Math.imul(hash ^ text.charCodeAt(at), 0x01000193);
+    }
     return (hash >>> 0).toString(16);
   } catch {
     return undefined;
@@ -72,19 +75,26 @@ function readEntries(
     string,
     HistoryEntry
   >;
-  if (storage === undefined) return entries;
+  if (storage === undefined) {
+    return entries;
+  }
   try {
     const raw = storage.getItem(MODEL_HISTORY_KEY);
-    if (raw === null) return entries;
+    if (raw === null) {
+      return entries;
+    }
     const parsed = JSON.parse(raw) as { version?: unknown; entries?: unknown };
     if (
       parsed.version !== 1 ||
       typeof parsed.entries !== "object" ||
       parsed.entries === null
-    )
+    ) {
       return entries;
+    }
     for (const [key, value] of Object.entries(parsed.entries)) {
-      if (typeof value !== "object" || value === null) continue;
+      if (typeof value !== "object" || value === null) {
+        continue;
+      }
       const entry = value as Record<string, unknown>;
       if (
         typeof entry.hash !== "string" ||
@@ -92,8 +102,9 @@ function readEntries(
         !validTimestamp(entry.lastSeenAt) ||
         (entry.lastChangedAt !== undefined &&
           !validTimestamp(entry.lastChangedAt))
-      )
+      ) {
         continue;
+      }
       entries[key] = {
         hash: entry.hash,
         firstSeenAt: entry.firstSeenAt,
@@ -116,9 +127,13 @@ export function createModelHistory(storage?: HistoryStorage): ModelHistory {
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const flush = () => {
-    if (timer !== undefined) clearTimeout(timer);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
     timer = undefined;
-    if (!dirty || storage === undefined) return;
+    if (!dirty || storage === undefined) {
+      return;
+    }
     dirty = false;
     try {
       storage.setItem(
@@ -131,31 +146,41 @@ export function createModelHistory(storage?: HistoryStorage): ModelHistory {
   };
   const schedule = () => {
     dirty = true;
-    if (storage !== undefined && timer === undefined)
+    if (storage !== undefined && timer === undefined) {
       timer = setTimeout(flush, 250);
+    }
   };
   const prune = () => {
     const keys = Object.keys(entries);
-    if (keys.length <= MAX_ENTRIES) return;
+    if (keys.length <= MAX_ENTRIES) {
+      return;
+    }
     keys.sort(
       (left, right) =>
         Date.parse(entries[left]!.lastSeenAt) -
         Date.parse(entries[right]!.lastSeenAt),
     );
-    for (const key of keys.slice(0, keys.length - MAX_ENTRIES))
+    for (const key of keys.slice(0, keys.length - MAX_ENTRIES)) {
       delete entries[key];
+    }
   };
 
   return {
     observe(provider, model, at = new Date()) {
-      if (!Number.isFinite(at.getTime())) return;
+      if (!Number.isFinite(at.getTime())) {
+        return;
+      }
       const hash = definitionHash(model);
-      if (hash === undefined) return;
+      if (hash === undefined) {
+        return;
+      }
       const key = keyOf(provider, model);
       const previous = entries[key];
       const timestamp = at.toISOString();
       if (previous?.hash === hash) {
-        if (previous.lastSeenAt === timestamp) return;
+        if (previous.lastSeenAt === timestamp) {
+          return;
+        }
         entries[key] = { ...previous, lastSeenAt: timestamp };
       } else {
         entries[key] = {
