@@ -72,10 +72,10 @@ const settings = ids.thing("settings", ModelFiltersKind);
 let page: PageStandIns | undefined;
 let stored: ReturnType<typeof standInValue<FilterSetting[]>> | undefined;
 afterEach(async () => {
-  const closing = page;
+  await page?.close(context);
+  // eslint-disable-next-line require-atomic-updates -- tests are sequential; cleanup owns this page
   page = undefined;
   stored = undefined;
-  await closing?.close(context);
 });
 
 async function openPicker(

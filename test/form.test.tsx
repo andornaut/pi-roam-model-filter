@@ -34,10 +34,10 @@ const embedded = <ThingPart part="Settings" thing={settings} workspace={pi} />;
 let page: PageStandIns | undefined;
 let stored: ReturnType<typeof standInValue<FilterSetting[]>> | undefined;
 afterEach(async () => {
-  const closing = page;
+  await page?.close(context);
+  // eslint-disable-next-line require-atomic-updates -- tests are sequential; cleanup owns this page
   page = undefined;
   stored = undefined;
-  await closing?.close(context);
 });
 
 /** Open the registered Settings part with a kind-discovered row and a live stand-in filter list. */
