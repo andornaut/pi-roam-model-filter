@@ -133,6 +133,13 @@ describe("the installation-wide Settings declaration", () => {
           provider: "^openai$",
           pattern: "healthcare",
         },
+        {
+          kind: "recent",
+          enabled: true,
+          provider: "^(?!llama\\.cpp$)",
+          months: 6,
+          basis: "updated",
+        },
       ],
     });
     assert.deepEqual(DEFAULT_FILTERS, {

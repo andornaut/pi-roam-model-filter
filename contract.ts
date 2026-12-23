@@ -106,6 +106,13 @@ export const SEED_FILTERS: FilterSettings = {
       provider: "^openai$",
       pattern: "healthcare",
     },
+    {
+      kind: "recent",
+      enabled: true,
+      provider: "^(?!llama\\.cpp$)",
+      months: 6,
+      basis: "updated",
+    },
   ],
 };
 
