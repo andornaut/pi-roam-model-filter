@@ -1,6 +1,14 @@
 # Installation-wide filter migration plan
 
-**Status: plan only.** This document is part of the isolated `ck-0001` candidate. No runtime preference has been read, exported, migrated or deleted, and the candidate has not been installed or applied. Runtime migration, installation, restart and rollout each require separate explicit approval.
+**Status: shipped on 2026-12-23 in `646f30214a6a9c2322a8315ce1c5b6bb400fabf9`.** The procedures below are retained for future approved migrations and rollbacks. Runtime migration, installation, restart and rollout each require separate explicit approval.
+
+## Rollout record
+
+- Andornaut explicitly approved shipping with “Ship it. Don't wait for approval” on 2026-12-23.
+- Before installation, the live form's four enabled rules were exported as `pre-install-20261223T062323Z.json`, outside the repository. `readFiltersExport` validated the file and confirmed that it exactly matched `SEED_FILTERS`, so no overwrite was needed.
+- The reviewed candidate was merged as `646f30214a6a9c2322a8315ce1c5b6bb400fabf9`; dependencies were installed and the supervised Pi service restarted. The plugin reports `loaded` and its source reports `ready`.
+- Public thing discovery found exactly one shared Model filters thing. The central Installation Settings form matched the pre-install export field-for-field, and ModelPicker showed the approved families while preserving Mistral 5 Flash as the current choice.
+- Legacy preference rows were not written or deleted. The pre-install export remains preserved outside the repository. The current installed revision is `646f30214a6a9c2322a8315ce1c5b6bb400fabf9`; the personal-filter rollback designation remains `b34e7a675a535b52ab32189b1d19737b10b10d20`.
 
 ## Storage and invariants
 

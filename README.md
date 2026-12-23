@@ -24,7 +24,7 @@ Filter Pi Roam's ModelPicker lists with provider-scoped latest-version rules, re
 
 ## Installation
 
-The installation-wide storage change and its migration require separate explicit approval. See the [export, seed and rollback runbook](./docs/installation-migration.md); it is a plan, not an executed migration.
+The installation-wide storage change and future migrations require separate explicit approval. See the [export, seed and rollback runbook](./docs/installation-migration.md) for the procedures and the completed rollout record.
 
 From a local checkout, with Pi Roam running:
 
