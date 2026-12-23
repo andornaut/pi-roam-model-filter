@@ -31,8 +31,6 @@ pi-roam plugin install git:github.com/andornaut/pi-roam-model-filter
 
 Restart Pi Roam if the Plugins page requests it. A foreground server started with `pi-roam server` must be restarted by its operator.
 
-Installation-wide storage changes and future migrations require separate explicit approval. See the [export, seed and rollback procedures](./docs/installation-migration.md).
-
 ## Configuration
 
 Open **Pi → Settings → Model filters**. The central **Installation Settings** app can reuse the same registered form through public `ThingPart`. Every surface edits the same installation-wide list:
@@ -105,9 +103,9 @@ With these rules:
 
 ## Privacy and safety
 
-The plugin reads model ids, display names and definitions from provider rows, plus the installation-wide Model filters Settings thing. It reads no credentials or message content and makes no network requests. Active storage is provided by the public things layer. The legacy `pi.preferences` declaration remains only so a separately approved migration can export the signed-in person's old value; active filtering neither reads nor writes that personal value, and no candidate code deletes it.
+The plugin reads model ids, display names and definitions from provider rows, plus the installation-wide Model filters Settings thing. It reads no credentials or message content and makes no network requests. Active storage is one installation-wide Settings thing at Pi root, replaced atomically through the public things layer.
 
-A `WeakMap` caches each raw catalog array's latest-family hidden ids until that array changes. The plugin does not keep model-history storage.
+A `WeakMap` caches each raw catalog array's latest-family hidden ids until that array changes.
 
 ## Limitations
 
