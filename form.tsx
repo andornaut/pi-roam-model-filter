@@ -30,6 +30,8 @@ import { messages } from "./messages.ts";
 
 type AddKind = "" | "exclude" | "only" | "recent";
 
+const FULL_WIDTH = { width: "100%" } as const;
+
 /** Set or clear an entry's optional provider scope, trimming the pattern. */
 function withProvider(entry: FilterSetting, value: string): FilterSetting {
   const next = { ...entry };
@@ -57,7 +59,7 @@ function FilterHeader({
   const labelId = `${id}-label`;
   return (
     <Stack direction="row" gap="auto" align="center" data-filter-header="">
-      <Stack gap="xxSmall" style={{ minWidth: 0 }}>
+      <Stack gap="xxSmall" style={{ minWidth: 0, flex: 1 }}>
         <Heading id={labelId} level={3} size={5} data-filter-type-heading="">
           {label}
         </Heading>
@@ -246,11 +248,16 @@ export function ModelFilterForm({
     basisDraft !== "released";
 
   return (
-    <Stack gap="large" data-model-filters="" inert={configure === undefined}>
+    <Stack
+      gap="large"
+      align="stretch"
+      data-model-filters=""
+      inert={configure === undefined}
+    >
       <RowNote>{t("preferenceDescription")}</RowNote>
       <RowNote>{t("settingsNote")}</RowNote>
       {configure === undefined ? <RowNote>{t("readOnlyNote")}</RowNote> : null}
-      <Stack gap="small" data-latest-filter="">
+      <Stack gap="small" align="stretch" data-latest-filter="">
         <FilterHeader
           checked={latest?.enabled ?? false}
           data={{ "data-latest-enabled": "" }}
@@ -267,6 +274,7 @@ export function ModelFilterForm({
             onChange={(event) => setLatestProvider(event.currentTarget.value)}
             placeholder={t("providerPlaceholder")}
             spellCheck={false}
+            style={FULL_WIDTH}
             value={latest?.provider ?? ""}
           />
           <Field.Description>{t("providerDescription")}</Field.Description>
@@ -282,7 +290,7 @@ export function ModelFilterForm({
             }
           >
             <Separator data-filter-separator="" />
-            <Stack gap="small" data-filter-index={index}>
+            <Stack gap="small" align="stretch" data-filter-index={index}>
               <FilterHeader
                 checked={entry.enabled}
                 data={{ "data-filter-enabled": String(index) }}
@@ -316,6 +324,7 @@ export function ModelFilterForm({
                     placeholder={t("modelRegexPlaceholder")}
                     readOnly
                     spellCheck={false}
+                    style={FULL_WIDTH}
                     value={entry.pattern}
                   />
                 </Field.Root>
@@ -334,6 +343,7 @@ export function ModelFilterForm({
                   }
                   placeholder={t("providerPlaceholder")}
                   spellCheck={false}
+                  style={FULL_WIDTH}
                   value={entry.provider ?? ""}
                 />
               </Field.Root>
@@ -352,7 +362,7 @@ export function ModelFilterForm({
           </Fragment>
         ),
       )}
-      <Stack gap="medium" data-add-filter-section="">
+      <Stack gap="medium" align="stretch" data-add-filter-section="">
         <Heading level={3} size={5} data-add-filter-title="">
           {t("addFilterTitle")}
         </Heading>
@@ -363,7 +373,7 @@ export function ModelFilterForm({
             submitAdd();
           }}
         >
-          <Stack gap="medium">
+          <Stack gap="medium" align="stretch">
             <Field.Root>
               <Field.Label>{t("addFilterTypeLabel")}</Field.Label>
               <select
@@ -373,6 +383,7 @@ export function ModelFilterForm({
                   setAddKind(event.currentTarget.value as AddKind);
                   setValidation(undefined);
                 }}
+                style={FULL_WIDTH}
                 value={addKind}
               >
                 <option value="">{t("addFilterTypePlaceholder")}</option>
@@ -394,6 +405,7 @@ export function ModelFilterForm({
                   }}
                   placeholder={t("modelRegexPlaceholder")}
                   spellCheck={false}
+                  style={FULL_WIDTH}
                   value={exclusionDraft}
                 />
               </Field.Root>
@@ -411,6 +423,7 @@ export function ModelFilterForm({
                   }}
                   placeholder={t("modelRegexPlaceholder")}
                   spellCheck={false}
+                  style={FULL_WIDTH}
                   value={onlyDraft}
                 />
               </Field.Root>
@@ -427,6 +440,7 @@ export function ModelFilterForm({
                       setValidation(undefined);
                     }}
                     placeholder="6"
+                    style={FULL_WIDTH}
                     value={monthsDraft}
                   />
                 </Field.Root>
@@ -440,6 +454,7 @@ export function ModelFilterForm({
                         event.currentTarget.value as "released" | "updated",
                       )
                     }
+                    style={FULL_WIDTH}
                     value={basisDraft}
                   >
                     <option value="released">{t("releasedBasis")}</option>
@@ -461,6 +476,7 @@ export function ModelFilterForm({
                   }}
                   placeholder={t("providerPlaceholder")}
                   spellCheck={false}
+                  style={FULL_WIDTH}
                   value={providerDraft}
                 />
               </Field.Root>
