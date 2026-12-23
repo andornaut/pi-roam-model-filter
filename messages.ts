@@ -20,7 +20,7 @@ export const messages = modelFilterPlugin.messages({
     ].join(" "),
     latestLabel: "Latest versions only",
     latestDescription: "Hide superseded model versions.",
-    latestProviderLabel: "Provider regex for latest filter (optional)",
+    latestProviderLabel: "Provider regex (optional)",
     excludeLabel: "Model regex (exclusion)",
     excludeFilterLabel: "Exclusion filter",
     excludeDescription: "Hide matching model IDs or names.",

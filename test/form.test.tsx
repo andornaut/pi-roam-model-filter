@@ -184,7 +184,7 @@ it("labels and saves provider-scoped latest and only filters and rejects invalid
   )!;
   assert.equal(
     latestProvider,
-    on.screen.getByLabelText("Provider regex for latest filter (optional)"),
+    on.screen.getByLabelText("Provider regex (optional)"),
   );
   await on.user.type(latestProvider, "^(?!llama\\.cpp$).*");
   await choose(on, "only");
