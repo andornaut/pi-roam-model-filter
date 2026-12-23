@@ -46,10 +46,10 @@ Installation asks for confirmation; noninteractive use requires `--yes`. Apply e
 Open **Pi → Settings → Model filters**. The central **Installation Settings** app can reuse the same registered form through public `ThingPart`. Every surface edits the same installation-wide list:
 
 - **Latest versions only** turns latest-family filtering on or off. Its optional **provider regex** limits where it applies.
-- **Model regex (exclusion)** adds a rule that hides matching models. Choose **Add exclusion** to add it.
-- **Model regex (only)** adds an allowlist rule that keeps only matching models where the rule applies. Choose **Add only filter** to add it.
-- **Recent models** adds a calendar-month window with a **released** or **updated** date basis. Choose **Add recent filter** to add it.
+- **Add filter** chooses **Exclusion filter**, **Only filter** or **Recent models**. The selected type reveals its fields, including an optional **provider regex**. Submitting appends to the configured list above and resets the add form.
 - Every entry has an enable switch and an optional, separately labeled **provider regex**. Exclusion and allowlist entries also have a separately labeled **model regex**. **Save filters** writes the whole list atomically; **Cancel** discards the draft.
+
+Each configured filter has a header naming its type. Horizontal rules appear only between complete filters, never between a filter's fields. Major sections have generous spacing, and the add form shows only the selected type's fields.
 
 Model patterns are case-insensitive JavaScript regexes tested against both the model id and display name. Blank, invalid and duplicate patterns are rejected in the form. An invalid pattern already in stored data is skipped without breaking other filters or hiding every model.
 

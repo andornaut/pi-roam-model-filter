@@ -1,19 +1,25 @@
 // The installation-wide Model filters form: a latest switch with optional provider scope, regex inputs that add
 // exclude/only entries, and labeled model/provider controls for each saved pattern. The whole draft is saved atomically.
 
-import { Button, Field, Input, Stack } from "@earendil-works/elanor-react";
+import {
+  Button,
+  Field,
+  Heading,
+  Input,
+  Separator,
+  Stack,
+  Switch,
+} from "@earendil-works/elanor-react";
 import {
   AddIcon,
   DeleteIcon,
   ErrorLine,
-  RowList,
   RowNote,
-  SwitchRow,
   type ThingSettingsProps,
   useAction,
   useMessages,
 } from "@earendil-works/pi-roam/v1/web";
-import { useLayoutEffect, useState } from "react";
+import { Fragment, useId, useLayoutEffect, useState } from "react";
 import type {
   FilterSetting,
   MODEL_FILTERS_READ,
@@ -22,6 +28,8 @@ import type {
 import { exclusionRegex } from "./filters.ts";
 import { messages } from "./messages.ts";
 
+type AddKind = "" | "exclude" | "only" | "recent";
+
 /** Set or clear an entry's optional provider scope, trimming the pattern. */
 function withProvider(entry: FilterSetting, value: string): FilterSetting {
   const next = { ...entry };
@@ -29,6 +37,43 @@ function withProvider(entry: FilterSetting, value: string): FilterSetting {
   if (provider.length > 0) next.provider = provider;
   else delete next.provider;
   return next;
+}
+
+/** A filter's type and enable switch, without a list row or a rule around its fields. */
+function FilterHeader({
+  label,
+  description,
+  checked,
+  onChange,
+  data,
+}: {
+  readonly label: string;
+  readonly description: string;
+  readonly checked: boolean;
+  readonly onChange: (checked: boolean) => void;
+  readonly data: Readonly<Record<`data-${string}`, string | undefined>>;
+}) {
+  const id = useId();
+  const labelId = `${id}-label`;
+  return (
+    <Stack direction="row" gap="auto" align="center" data-filter-header="">
+      <Stack gap="xxSmall" style={{ minWidth: 0 }}>
+        <Heading id={labelId} level={3} size={5} data-filter-type-heading="">
+          {label}
+        </Heading>
+        <RowNote>{description}</RowNote>
+      </Stack>
+      <Switch.Root
+        id={id}
+        aria-labelledby={labelId}
+        checked={checked}
+        onCheckedChange={onChange}
+        {...data}
+      >
+        <Switch.Thumb />
+      </Switch.Root>
+    </Stack>
+  );
 }
 
 /** The Pi's provider-scoped latest, exclude, only and recent filters, edited as one draft. */
@@ -40,6 +85,8 @@ export function ModelFilterForm({
   const stored = held.data.filters;
   const configure = readOnly || kept !== null ? undefined : held.can.edit;
   const [draft, setDraft] = useState<readonly FilterSetting[]>(stored);
+  const [addKind, setAddKind] = useState<AddKind>("");
+  const [providerDraft, setProviderDraft] = useState("");
   const [exclusionDraft, setExclusionDraft] = useState("");
   const [onlyDraft, setOnlyDraft] = useState("");
   const [monthsDraft, setMonthsDraft] = useState("6");
@@ -78,34 +125,59 @@ export function ModelFilterForm({
         withProvider({ kind: "latest", enabled: false }, provider),
       ]);
   };
-  const addPattern = (kind: "exclude" | "only") => {
-    const pattern = (kind === "exclude" ? exclusionDraft : onlyDraft).trim();
+  const resetAddForm = () => {
+    setAddKind("");
+    setProviderDraft("");
+    setExclusionDraft("");
+    setOnlyDraft("");
+    setMonthsDraft("6");
+    setBasisDraft("released");
+    setValidation(undefined);
+  };
+  const submitAdd = () => {
+    if (addKind === "") return;
+    const provider = providerDraft.trim();
+    if (provider.length > 0 && exclusionRegex(provider) === undefined)
+      return setValidation(t("invalidProvider"));
+    if (addKind === "recent") {
+      const source = monthsDraft.trim();
+      const months = Number(source);
+      if (
+        !/^\d+$/.test(source) ||
+        !Number.isInteger(months) ||
+        months < 1 ||
+        months > 120
+      )
+        return setValidation(t("invalidMonths"));
+      edit([
+        ...draft,
+        withProvider(
+          { kind: "recent", enabled: true, months, basis: basisDraft },
+          providerDraft,
+        ),
+      ]);
+      resetAddForm();
+      return;
+    }
+    const pattern = (addKind === "exclude" ? exclusionDraft : onlyDraft).trim();
     if (pattern.length === 0)
       return setValidation(
-        t(kind === "exclude" ? "blankExclusion" : "blankOnly"),
+        t(addKind === "exclude" ? "blankExclusion" : "blankOnly"),
       );
     if (exclusionRegex(pattern) === undefined)
       return setValidation(t("invalidRegex"));
-    if (draft.some((entry) => entry.kind === kind && entry.pattern === pattern))
-      return setValidation(t("duplicateFilter"));
-    edit([...draft, { kind, enabled: true, pattern } as FilterSetting]);
-    if (kind === "exclude") setExclusionDraft("");
-    else setOnlyDraft("");
-  };
-  const addRecent = () => {
-    const source = monthsDraft.trim();
-    const months = Number(source);
     if (
-      !/^\d+$/.test(source) ||
-      !Number.isInteger(months) ||
-      months < 1 ||
-      months > 120
+      draft.some((entry) => entry.kind === addKind && entry.pattern === pattern)
     )
-      return setValidation(t("invalidMonths"));
+      return setValidation(t("duplicateFilter"));
     edit([
       ...draft,
-      { kind: "recent", enabled: true, months, basis: basisDraft },
+      withProvider(
+        { kind: addKind, enabled: true, pattern } as FilterSetting,
+        providerDraft,
+      ),
     ]);
+    resetAddForm();
   };
   const save = async () => {
     if (configure === undefined) return;
@@ -160,73 +232,72 @@ export function ModelFilterForm({
   };
   const cancel = () => {
     setDraft(stored);
-    setExclusionDraft("");
-    setOnlyDraft("");
-    setMonthsDraft("6");
-    setBasisDraft("released");
+    resetAddForm();
     setDirty(false);
-    setValidation(undefined);
   };
   const latest = draft.find((entry) => entry.kind === "latest");
   const changed =
     dirty ||
+    addKind !== "" ||
+    providerDraft.length > 0 ||
     exclusionDraft.length > 0 ||
     onlyDraft.length > 0 ||
     monthsDraft !== "6" ||
     basisDraft !== "released";
 
   return (
-    <Stack gap="small" data-model-filters="" inert={configure === undefined}>
+    <Stack gap="large" data-model-filters="" inert={configure === undefined}>
       <RowNote>{t("preferenceDescription")}</RowNote>
       <RowNote>{t("settingsNote")}</RowNote>
       {configure === undefined ? <RowNote>{t("readOnlyNote")}</RowNote> : null}
-      <RowList>
-        <SwitchRow
+      <Stack gap="small" data-latest-filter="">
+        <FilterHeader
           checked={latest?.enabled ?? false}
           data={{ "data-latest-enabled": "" }}
           description={t("latestDescription")}
           label={t("latestLabel")}
           onChange={setLatest}
         />
-      </RowList>
-      <Field.Root>
-        <Field.Label>{t("latestProviderLabel")}</Field.Label>
-        <Input
-          aria-label={t("latestProviderLabel")}
-          autoCapitalize="none"
-          data-latest-provider=""
-          onChange={(event) => setLatestProvider(event.currentTarget.value)}
-          placeholder={t("providerPlaceholder")}
-          spellCheck={false}
-          value={latest?.provider ?? ""}
-        />
-        <Field.Description>{t("providerDescription")}</Field.Description>
-      </Field.Root>
+        <Field.Root>
+          <Field.Label>{t("latestProviderLabel")}</Field.Label>
+          <Input
+            aria-label={t("latestProviderLabel")}
+            autoCapitalize="none"
+            data-latest-provider=""
+            onChange={(event) => setLatestProvider(event.currentTarget.value)}
+            placeholder={t("providerPlaceholder")}
+            spellCheck={false}
+            value={latest?.provider ?? ""}
+          />
+          <Field.Description>{t("providerDescription")}</Field.Description>
+        </Field.Root>
+      </Stack>
       {draft.map((entry, index) =>
         entry.kind === "latest" ? null : (
-          <Stack
-            gap="xxSmall"
-            data-filter-index={index}
+          <Fragment
             key={
               entry.kind === "recent"
                 ? `recent-${index}`
                 : `${entry.kind}-${entry.pattern}`
             }
           >
-            <RowList>
-              <SwitchRow
+            <Separator data-filter-separator="" />
+            <Stack gap="small" data-filter-index={index}>
+              <FilterHeader
                 checked={entry.enabled}
                 data={{ "data-filter-enabled": String(index) }}
-                description={t(
+                description={
                   entry.kind === "recent"
-                    ? "recentDescription"
-                    : entry.kind === "exclude"
-                      ? "excludeDescription"
-                      : "onlyDescription",
-                )}
+                    ? `${entry.months} ${t("monthsLabel").toLowerCase()} · ${t(entry.basis === "released" ? "releasedBasis" : "updatedBasis")} — ${t("recentDescription")}`
+                    : t(
+                        entry.kind === "exclude"
+                          ? "excludeDescription"
+                          : "onlyDescription",
+                      )
+                }
                 label={
                   entry.kind === "recent"
-                    ? `${entry.months} ${t("monthsLabel").toLowerCase()} · ${t(entry.basis === "released" ? "releasedBasis" : "updatedBasis")}`
+                    ? t("recentLabel")
                     : t(
                         entry.kind === "exclude"
                           ? "excludeFilterLabel"
@@ -235,129 +306,177 @@ export function ModelFilterForm({
                 }
                 onChange={(enabled) => update(index, { ...entry, enabled })}
               />
-            </RowList>
-            {entry.kind === "recent" ? null : (
+              {entry.kind === "recent" ? null : (
+                <Field.Root>
+                  <Field.Label>{t("modelRegexLabel")}</Field.Label>
+                  <Input
+                    aria-label={t("modelRegexLabel")}
+                    autoCapitalize="none"
+                    data-model-regex-index={index}
+                    placeholder={t("modelRegexPlaceholder")}
+                    readOnly
+                    spellCheck={false}
+                    value={entry.pattern}
+                  />
+                </Field.Root>
+              )}
               <Field.Root>
-                <Field.Label>{t("modelRegexLabel")}</Field.Label>
+                <Field.Label>{t("providerLabel")}</Field.Label>
                 <Input
-                  aria-label={t("modelRegexLabel")}
+                  aria-label={t("providerLabel")}
                   autoCapitalize="none"
-                  data-model-regex-index={index}
-                  placeholder={t("modelRegexPlaceholder")}
-                  readOnly
+                  data-provider-index={index}
+                  onChange={(event) =>
+                    update(
+                      index,
+                      withProvider(entry, event.currentTarget.value),
+                    )
+                  }
+                  placeholder={t("providerPlaceholder")}
                   spellCheck={false}
-                  value={entry.pattern}
+                  value={entry.provider ?? ""}
+                />
+              </Field.Root>
+              <div>
+                <Button
+                  aria-label={`${t("removeFilter")} ${index + 1}`}
+                  data-remove-filter={index}
+                  iconStart={<DeleteIcon />}
+                  onClick={() => edit(draft.filter((_, at) => at !== index))}
+                  hierarchy="tertiary"
+                >
+                  {t("removeFilter")}
+                </Button>
+              </div>
+            </Stack>
+          </Fragment>
+        ),
+      )}
+      <Stack gap="medium" data-add-filter-section="">
+        <Heading level={3} size={5} data-add-filter-title="">
+          {t("addFilterTitle")}
+        </Heading>
+        <form
+          data-add-filter-form=""
+          onSubmit={(event) => {
+            event.preventDefault();
+            submitAdd();
+          }}
+        >
+          <Stack gap="medium">
+            <Field.Root>
+              <Field.Label>{t("addFilterTypeLabel")}</Field.Label>
+              <select
+                aria-label={t("addFilterTypeLabel")}
+                data-add-filter-kind=""
+                onChange={(event) => {
+                  setAddKind(event.currentTarget.value as AddKind);
+                  setValidation(undefined);
+                }}
+                value={addKind}
+              >
+                <option value="">{t("addFilterTypePlaceholder")}</option>
+                <option value="exclude">{t("excludeFilterLabel")}</option>
+                <option value="only">{t("onlyFilterLabel")}</option>
+                <option value="recent">{t("recentLabel")}</option>
+              </select>
+            </Field.Root>
+            {addKind === "exclude" ? (
+              <Field.Root>
+                <Field.Label>{t("excludeLabel")}</Field.Label>
+                <Input
+                  aria-label={t("excludeLabel")}
+                  autoCapitalize="none"
+                  data-exclusion-input=""
+                  onChange={(event) => {
+                    setExclusionDraft(event.currentTarget.value);
+                    setValidation(undefined);
+                  }}
+                  placeholder={t("modelRegexPlaceholder")}
+                  spellCheck={false}
+                  value={exclusionDraft}
+                />
+              </Field.Root>
+            ) : null}
+            {addKind === "only" ? (
+              <Field.Root>
+                <Field.Label>{t("onlyLabel")}</Field.Label>
+                <Input
+                  aria-label={t("onlyLabel")}
+                  autoCapitalize="none"
+                  data-only-input=""
+                  onChange={(event) => {
+                    setOnlyDraft(event.currentTarget.value);
+                    setValidation(undefined);
+                  }}
+                  placeholder={t("modelRegexPlaceholder")}
+                  spellCheck={false}
+                  value={onlyDraft}
+                />
+              </Field.Root>
+            ) : null}
+            {addKind === "recent" ? (
+              <Stack direction="row" gap="small" wrap="wrap">
+                <Field.Root>
+                  <Field.Label>{t("monthsLabel")}</Field.Label>
+                  <Input
+                    aria-label={t("monthsLabel")}
+                    data-recent-months=""
+                    onChange={(event) => {
+                      setMonthsDraft(event.currentTarget.value);
+                      setValidation(undefined);
+                    }}
+                    placeholder="6"
+                    value={monthsDraft}
+                  />
+                </Field.Root>
+                <Field.Root>
+                  <Field.Label>{t("basisLabel")}</Field.Label>
+                  <select
+                    aria-label={t("basisLabel")}
+                    data-recent-basis=""
+                    onChange={(event) =>
+                      setBasisDraft(
+                        event.currentTarget.value as "released" | "updated",
+                      )
+                    }
+                    value={basisDraft}
+                  >
+                    <option value="released">{t("releasedBasis")}</option>
+                    <option value="updated">{t("updatedBasis")}</option>
+                  </select>
+                </Field.Root>
+              </Stack>
+            ) : null}
+            {addKind === "" ? null : (
+              <Field.Root>
+                <Field.Label>{t("providerLabel")}</Field.Label>
+                <Input
+                  aria-label={t("providerLabel")}
+                  autoCapitalize="none"
+                  data-add-provider=""
+                  onChange={(event) => {
+                    setProviderDraft(event.currentTarget.value);
+                    setValidation(undefined);
+                  }}
+                  placeholder={t("providerPlaceholder")}
+                  spellCheck={false}
+                  value={providerDraft}
                 />
               </Field.Root>
             )}
-            <Field.Root>
-              <Field.Label>{t("providerLabel")}</Field.Label>
-              <Input
-                aria-label={t("providerLabel")}
-                autoCapitalize="none"
-                data-provider-index={index}
-                onChange={(event) =>
-                  update(index, withProvider(entry, event.currentTarget.value))
-                }
-                placeholder={t("providerPlaceholder")}
-                spellCheck={false}
-                value={entry.provider ?? ""}
-              />
-            </Field.Root>
-            <div>
+            <Stack direction="row" gap="small">
               <Button
-                aria-label={`${t("removeFilter")} ${index + 1}`}
-                data-remove-filter={index}
-                iconStart={<DeleteIcon />}
-                onClick={() => edit(draft.filter((_, at) => at !== index))}
-                hierarchy="tertiary"
+                type="submit"
+                data-add-filter=""
+                disabled={addKind === "" || draft.length >= 100}
+                iconStart={<AddIcon />}
               >
-                {t("removeFilter")}
+                {t("addFilter")}
               </Button>
-            </div>
+            </Stack>
           </Stack>
-        ),
-      )}
-      <Field.Root>
-        <Field.Label>{t("excludeLabel")}</Field.Label>
-        <Stack direction="row" gap="xSmall" wrap="wrap">
-          <Input
-            aria-label={t("excludeLabel")}
-            autoCapitalize="none"
-            data-exclusion-input=""
-            onChange={(event) => {
-              setExclusionDraft(event.currentTarget.value);
-              setValidation(undefined);
-            }}
-            placeholder={t("modelRegexPlaceholder")}
-            spellCheck={false}
-            value={exclusionDraft}
-          />
-          <Button
-            data-add-exclusion=""
-            disabled={draft.length >= 100}
-            iconStart={<AddIcon />}
-            onClick={() => addPattern("exclude")}
-          >
-            {t("addExclusion")}
-          </Button>
-        </Stack>
-      </Field.Root>
-      <Field.Root>
-        <Field.Label>{t("onlyLabel")}</Field.Label>
-        <Stack direction="row" gap="xSmall" wrap="wrap">
-          <Input
-            aria-label={t("onlyLabel")}
-            autoCapitalize="none"
-            data-only-input=""
-            onChange={(event) => {
-              setOnlyDraft(event.currentTarget.value);
-              setValidation(undefined);
-            }}
-            placeholder={t("modelRegexPlaceholder")}
-            spellCheck={false}
-            value={onlyDraft}
-          />
-          <Button
-            data-add-only=""
-            disabled={draft.length >= 100}
-            iconStart={<AddIcon />}
-            onClick={() => addPattern("only")}
-          >
-            {t("addOnly")}
-          </Button>
-        </Stack>
-      </Field.Root>
-      <Stack direction="row" gap="xSmall" wrap="wrap">
-        <Input
-          aria-label={t("monthsLabel")}
-          data-recent-months=""
-          onChange={(event) => {
-            setMonthsDraft(event.currentTarget.value);
-            setValidation(undefined);
-          }}
-          placeholder="6"
-          value={monthsDraft}
-        />
-        <select
-          aria-label={t("basisLabel")}
-          data-recent-basis=""
-          onChange={(event) =>
-            setBasisDraft(event.currentTarget.value as "released" | "updated")
-          }
-          value={basisDraft}
-        >
-          <option value="released">{t("releasedBasis")}</option>
-          <option value="updated">{t("updatedBasis")}</option>
-        </select>
-        <Button
-          data-add-recent=""
-          disabled={draft.length >= 100}
-          iconStart={<AddIcon />}
-          onClick={addRecent}
-        >
-          {t("addRecent")}
-        </Button>
+        </form>
       </Stack>
       <Stack direction="row" gap="xSmall">
         <Button
