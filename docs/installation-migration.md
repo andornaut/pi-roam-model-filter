@@ -7,7 +7,9 @@
 - Andornaut explicitly approved removing the entire Recent models feature on 2026-12-23. The active entry was removed through the public Settings form before the new schema was applied; Latest, both Only entries and the Exclusion entry were verified unchanged after reload.
 - The pre-removal Settings export is `/home/andornaut/.local/state/pi/pis/default/model-filter-backups/pre-recent-removal-20261223T124336Z.json`, SHA-256 `80eb1123213b63d515793293d515b4f29a06159964985c58b055553f2c87777b`. It was validated against the pre-removal schema.
 - The separate history backup is `/home/andornaut/.local/state/pi/pis/default/model-filter-backups/pre-recent-removal-20261223T124336Z-history.json`, SHA-256 `097b4b41611f3236b1dce30fbecc18d8f4a6bd1bb0a30e194e5fec595b10330c`. The live local history cache was preserved untouched and is no longer read by the plugin.
-- The running pre-removal revision was `e954179b458da04c8c2ea1c4a1f686f711a304b0`. Current schemas and `readFiltersExport` intentionally reject the removed `recent` kind. Restoring a pre-removal export requires that plugin revision as well as the export; do not weaken the current schema to accept it.
+- The running pre-removal revision was `e954179b458da04c8c2ea1c4a1f686f711a304b0`. Active schemas and `readFiltersExport` intentionally reject the removed `recent` kind. Restoring a pre-removal export requires that plugin revision as well as the export; do not weaken the active schema to accept it.
+- Schema version 2 is required because version 1 stored fingerprints cannot change in place. Version 1 declarations remain only for contract evolution, older-holder mappings and migration tests. `migrateFilterSettings` purely removes Recent entries, preserves supported entries and falls back safely on malformed data; reads do not rewrite old rows.
+- No full data-directory backup was made. After version 2 activates, old code refuses the newer store, so a full rollback also requires a pre-migration data-directory copy. The Settings and history exports above are preserved, but they are not a substitute for that copy.
 
 ## Rollout record
 
@@ -22,7 +24,7 @@
 
 - The active list is one thing of kind `andornaut.model-filter.settings`, named **Model filters**, at `PI_WORKSPACE`. Code discovers it with `useThings(..., { kind: ModelFiltersKind, from: "here" })`; no runtime thing id is hardcoded.
 - Zero or multiple matching things are an error. The picker fails open with the full catalog rather than choosing a list arbitrarily.
-- The legacy preference remains `andornaut.model-filter.filters`, version 1. Its declaration remains registered so an approved migration can read it through public `MyPreferences` APIs. The active picker and form never read or write it, and no candidate code deletes its rows.
+- The legacy preference remains `andornaut.model-filter.filters`, now version 2 with a pure version 1 migration. Its declaration remains registered so an approved migration can read it through public `MyPreferences` APIs. The active picker and form never read or write it, and no candidate code deletes its rows. The active kind contract and thing value are also version 2; version 1 declarations are retained only for evolution and migration tests.
 - The first shared thing is seeded from `SEED_FILTERS`, which exactly mirrors **Example: our current configuration** in `README.md`. The legacy default remains unchanged.
 - Shared writes replace the complete `FilterSettings` value atomically through the public `configure` method. Personal rows are inactive history, not a fallback that can silently diverge from the shared list.
 
@@ -69,6 +71,6 @@ If export, validation, singleton discovery or permission verification fails, sto
 Recorded at this review: the actual installed source was `b34e7a675a535b52ab32189b1d19737b10b10d20`, and that is the exact rollback designation. The later `8ba45deb01e2a8b4d3cec76eb4e2fb8088b7ee9b` changelog/package-metadata commit was not applied to the running plugin. Rollout evidence must reconfirm the installed revision and update this designation if it changed.
 
 1. Before removing the candidate, read the active shared list through its public hold and save `exportFilters({ filters: held.data.filters })` as a separate rollback export. Validate it with `readFiltersExport`.
-2. Reinstall the recorded personal-filter release, `b34e7a675a535b52ab32189b1d19737b10b10d20`, through the normal plugin installation process. Do not substitute a different commit without recording the actual installed source and exact rollback designation in the rollout evidence.
+2. Reinstall the recorded personal-filter release, `b34e7a675a535b52ab32189b1d19737b10b10d20`, through the normal plugin installation process. Do not substitute a different commit without recording the actual installed source and exact rollback designation in the rollout evidence. After a schema-version activation, also restore a pre-migration data-directory copy: old code refuses the newer store, and a filter export alone does not roll back that store.
 3. Do **not** delete the shared thing, its value or any legacy preference rows. The previous version ignores the shared thing and reads the preserved personal preference, restoring the pre-candidate behavior. Deletion requires a separate explicit approval.
 4. Verify that the legacy value still matches the original export and that ModelPicker again follows it. Keep the shared rollback export for a later approved seed; if shared edits must be restored, repeat the approved seed procedure with that file.

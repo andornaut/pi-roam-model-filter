@@ -4,10 +4,13 @@
 import {
   arr,
   bool,
+  checkValue,
   editor,
+  int,
   lit,
   method,
   obj,
+  oneOf,
   opt,
   type Static,
   str,
@@ -47,7 +50,24 @@ export const OnlyFilter = obj({
 });
 export type OnlyFilter = Static<typeof OnlyFilter>;
 
-/** One entry in the filter list. */
+/** Version 1's Recent schema, retained only to evolve and migrate old stores; active declarations never use it. */
+const RecentFilterV1 = obj({
+  kind: lit("recent"),
+  enabled: bool(),
+  provider: ProviderScope,
+  months: int({ min: 1, max: 120 }),
+  basis: oneOf("released", "updated"),
+});
+
+/** Version 1's complete list, retained only for old holders and migration tests. */
+const FilterListV1 = arr(
+  union([LatestFilter, ExcludeFilter, OnlyFilter, RecentFilterV1]),
+  { max: 100 },
+);
+export const FilterSettingsV1 = obj({ filters: FilterListV1 });
+export type FilterSettingsV1 = Static<typeof FilterSettingsV1>;
+
+/** One entry in the active filter list. */
 export const FilterSetting = union([LatestFilter, ExcludeFilter, OnlyFilter]);
 export type FilterSetting = Static<typeof FilterSetting>;
 
@@ -93,15 +113,61 @@ export const SEED_FILTERS: FilterSettings = {
   ],
 };
 
+/** Version 1's seed, retained only for old pending makes and migration tests. */
+export const SEED_FILTERS_V1: FilterSettingsV1 = {
+  filters: [
+    ...SEED_FILTERS.filters,
+    {
+      kind: "recent",
+      enabled: true,
+      provider: "^(?!llama\\.cpp$)",
+      months: 6,
+      basis: "updated",
+    },
+  ],
+};
+
+/** Pure v1→v2 migration: drop Recent entries, preserve every supported entry, and fail safely on malformed data. */
+export function migrateFilterSettings(
+  old: unknown,
+  from: number,
+): FilterSettings {
+  if (from !== 1) {
+    throw new RangeError(`Unsupported filter schema version ${from}`);
+  }
+  if (
+    typeof old !== "object" ||
+    old === null ||
+    !("filters" in old) ||
+    !Array.isArray(old.filters)
+  ) {
+    return DEFAULT_FILTERS;
+  }
+  const candidate: unknown = {
+    filters: old.filters.filter(
+      (entry) =>
+        !(
+          typeof entry === "object" &&
+          entry !== null &&
+          "kind" in entry &&
+          entry.kind === "recent"
+        ),
+    ),
+  };
+  return checkValue(FilterSettings, candidate) === undefined
+    ? (candidate as FilterSettings)
+    : DEFAULT_FILTERS;
+}
+
 /** The state members the active Settings form and ModelPicker read. */
 export const MODEL_FILTERS_READ = ["filters"] as const;
 
-/** One Pi-wide filter list at Pi root, discovered by kind rather than by a runtime thing id. */
-export const ModelFiltersKind = modelFilterPlugin.thing("settings", {
+/** Version 1's kind, retained only so version 2 can evolve it and older holders can be mapped. */
+export const ModelFiltersKindV1 = modelFilterPlugin.thing("settings", {
   version: 1,
-  state: { filters: FilterList },
+  state: { filters: FilterListV1 },
   methods: {
-    configure: method(FilterSettings, FilterSettings),
+    configure: method(FilterSettingsV1, FilterSettingsV1),
   },
   ticks: {
     read: {
@@ -116,16 +182,36 @@ export const ModelFiltersKind = modelFilterPlugin.thing("settings", {
       atLeast: editor,
     },
   },
-  input: FilterSettings,
-  seed: { name: "Model filters", input: SEED_FILTERS },
+  input: FilterSettingsV1,
+  seed: { name: "Model filters", input: SEED_FILTERS_V1 },
+});
+
+/** One Pi-wide filter list at Pi root, discovered by kind rather than by a runtime thing id. */
+export const ModelFiltersKind = ModelFiltersKindV1.evolve(
+  (e) =>
+    e
+      .state("filters", FilterList)
+      .method("configure", FilterSettings, FilterSettings),
+  {
+    input: FilterSettings,
+    seed: { name: "Model filters", input: SEED_FILTERS },
+  },
+);
+
+/** Version 1's inactive preference, retained only for old-store migration tests. */
+export const ModelFiltersV1 = modelFilterPlugin.preference("filters", {
+  version: 1,
+  schema: FilterSettingsV1,
+  default: DEFAULT_FILTERS,
 });
 
 /**
- * The inactive personal preference, still declared so a separately approved migration can export its stored value.
- * Neither the picker nor the active Settings form reads or writes it. Its stored rows are never deleted here.
+ * The inactive personal preference at version 2. Neither the picker nor the active Settings form reads or writes it;
+ * its stored rows are never deleted here, and version 1 values migrate without their Recent entries.
  */
 export const ModelFilters = modelFilterPlugin.preference("filters", {
-  version: 1,
+  version: 2,
   schema: FilterSettings,
   default: DEFAULT_FILTERS,
+  migrate: migrateFilterSettings,
 });

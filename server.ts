@@ -7,6 +7,7 @@ import { Preferences } from "@earendil-works/pi-roam/v1/server/preferences";
 
 import {
   FilterSettings,
+  migrateFilterSettings,
   ModelFilters,
   ModelFiltersKind,
   SEED_FILTERS,
@@ -14,15 +15,27 @@ import {
 import { modelFilterPlugin } from "./plugin.ts";
 
 const FiltersValue = modelFilterPlugin.thingValue(ModelFiltersKind, "filters", {
-  version: 1,
+  version: 2,
   schema: FilterSettings,
   empty: SEED_FILTERS,
+  migrate: migrateFilterSettings,
 });
 
 export default defineFacet((host, self) => {
   self.contribute(Preferences, [ModelFilters]);
   thingServer(host, ModelFiltersKind, {
     values: [FiltersValue],
+    accepts: {
+      1: {
+        state: { filters: (current) => current },
+        methods: {
+          configure: {
+            args: (old) => migrateFilterSettings(old, 1),
+            result: (current) => current,
+          },
+        },
+      },
+    },
     implement: ({ self, thing }) => {
       const value = FiltersValue.at(self, thing);
       const stored = value.value;
