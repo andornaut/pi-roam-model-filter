@@ -1,5 +1,5 @@
-// The installation-wide form through public ThingPart and its kind-discovered Preferences wrapper: labeled
-// model/provider fields, atomic writes, outside updates, and read-only behavior for missing Edit, embedding and kept rows.
+// The installation-wide form through public ThingPart: labeled model/provider fields, atomic writes, outside updates,
+// and read-only behavior for missing Edit, embedding and kept rows.
 
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
@@ -23,7 +23,6 @@ import {
   type FilterSettings,
   ModelFiltersKind,
 } from "../contract.ts";
-import { ModelFiltersPreferences } from "../preferences.tsx";
 import web from "../web.tsx";
 
 const pi = ids.workspace("pi");
@@ -48,7 +47,7 @@ async function opened(
   stored = value;
   page = await pageStandIns(
     {
-      builtIns: ["things", "transcript", "mentions", "preferences"],
+      builtIns: ["things"],
       tree: {
         workspace: pi,
         kind: ids.kind("pi.things.pi"),
@@ -253,14 +252,6 @@ it("follows an outside shared Settings update while the draft is clean", async (
   await on.screen.findByText("Exclude matching models");
   await waitFor(() => assert.equal(modelRegex(0)?.value, "^Outside \\d+$"));
   assert.equal(input()?.value, "");
-  assert.equal(writes().length, 0);
-  assert.deepEqual(on.errors, []);
-});
-
-it("reuses the same registered form in the kind-discovered Preferences section", async () => {
-  const on = await opened(<ModelFiltersPreferences />);
-  await on.screen.findByText("Latest versions only");
-  assert.equal(input(), on.screen.getByLabelText("Model regex (exclusion)"));
   assert.equal(writes().length, 0);
   assert.deepEqual(on.errors, []);
 });

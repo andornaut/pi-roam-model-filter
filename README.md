@@ -43,7 +43,7 @@ Installation asks for confirmation; noninteractive use requires `--yes`. Apply e
 
 ## Configuration
 
-Open **Pi → Settings → Model filters** or the **Model filters** section in Preferences. The central **Installation Settings** app can reuse the same registered form through public `ThingPart`. Every surface edits the same installation-wide list:
+Open **Pi → Settings → Model filters**. The central **Installation Settings** app can reuse the same registered form through public `ThingPart`. Every surface edits the same installation-wide list:
 
 - **Latest versions only** turns latest-family filtering on or off. Its optional **provider regex** limits where it applies.
 - **Model regex (exclusion)** adds a rule that hides matching models. Choose **Add exclusion** to add it.

@@ -50,7 +50,9 @@ If export, validation, singleton discovery or permission verification fails, sto
 
 ## Rollback procedure — requires approval
 
+Recorded at this review: the actual installed source was `b34e7a675a535b52ab32189b1d19737b10b10d20`, and that is the exact rollback designation. The later `8ba45deb01e2a8b4d3cec76eb4e2fb8088b7ee9b` changelog/package-metadata commit was not applied to the running plugin. Rollout evidence must reconfirm the installed revision and update this designation if it changed.
+
 1. Before removing the candidate, read the active shared list through its public hold and save `exportFilters({ filters: held.data.filters })` as a separate rollback export. Validate it with `readFiltersExport`.
-2. Reinstall the designated personal-filter release, currently commit `8ba45deb01e2a8b4d3cec76eb4e2fb8088b7ee9b`, through the normal plugin installation process. Use a newer designated release instead if one is recorded at rollout time.
+2. Reinstall the recorded personal-filter release, `b34e7a675a535b52ab32189b1d19737b10b10d20`, through the normal plugin installation process. Do not substitute a different commit without recording the actual installed source and exact rollback designation in the rollout evidence.
 3. Do **not** delete the shared thing, its value or any legacy preference rows. The previous version ignores the shared thing and reads the preserved personal preference, restoring the pre-candidate behavior. Deletion requires a separate explicit approval.
 4. Verify that the legacy value still matches the original export and that ModelPicker again follows it. Keep the shared rollback export for a later approved seed; if shared edits must be restored, repeat the approved seed procedure with that file.

@@ -84,7 +84,7 @@ async function openPicker(
   stored = filters;
   page = await pageStandIns(
     {
-      builtIns: ["things", "preferences"],
+      builtIns: ["things"],
       tree: {
         workspace: pi,
         kind: ids.kind("pi.things.pi"),
