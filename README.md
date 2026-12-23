@@ -75,7 +75,7 @@ This is not authoritative upstream release or deprecation metadata. Pi Roam's cu
 
 ### Example: our current configuration
 
-This is our current rule order as a complete, copy-paste example and the candidate's `SEED_FILTERS` value. It keeps the Mistral 5 family and all llama.cpp models, applies latest-version filtering elsewhere, allows only the named families, and excludes OpenAI Healthcare. **No recent-date rule is enabled.**
+This is our current rule order as a complete, copy-paste example and the candidate's `SEED_FILTERS` value. It keeps the Mistral 5 family and all llama.cpp models, applies latest-version filtering elsewhere, allows only the named families, excludes OpenAI Healthcare, and applies a six-month Updated recency window to every provider except llama.cpp.
 
 ```json
 {
@@ -102,6 +102,13 @@ This is our current rule order as a complete, copy-paste example and the candida
       "enabled": true,
       "provider": "^openai$",
       "pattern": "healthcare"
+    },
+    {
+      "kind": "recent",
+      "enabled": true,
+      "provider": "^(?!llama\\.cpp$)",
+      "months": 6,
+      "basis": "updated"
     }
   ]
 }
@@ -111,7 +118,7 @@ The provider lookaheads omit a trailing `.*` because only a boolean match is nee
 
 With these rules:
 
-- **ModelPicker:** only the approved latest families remain, Mistral is limited to its 5 family, llama.cpp bypasses latest filtering, and Healthcare variants are excluded.
+- **ModelPicker:** only the approved latest families remain, Mistral is limited to its 5 family, llama.cpp bypasses latest and recent filtering, Healthcare variants are excluded, and other providers use the six-month Updated window.
 - **Current choice:** remains visible even if it later stops matching the rules.
 - **Other surfaces:** Change model… and `@` mentions show their original, unfiltered catalogs.
 

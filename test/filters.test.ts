@@ -557,4 +557,42 @@ describe("best-effort recent filters", () => {
       true,
     );
   });
+
+  it("excludes llama.cpp from the configured recent filter scope", () => {
+    const settings: FilterSettings = {
+      filters: [
+        {
+          kind: "recent",
+          enabled: true,
+          provider: "^(?!llama\\.cpp$)",
+          months: 6,
+          basis: "updated",
+        },
+      ],
+    };
+    const row: ProviderRows = {
+      ...provider,
+      models: [model("foo-2501", "Foo")],
+    };
+    assert.equal(
+      included(
+        settings,
+        0,
+        { ...row, name: "llama.cpp", providerName: "llama.cpp" },
+        runtime(),
+      ),
+      true,
+      "llama.cpp bypasses the recent filter",
+    );
+    assert.equal(
+      included(
+        settings,
+        0,
+        { ...row, name: "Mistral", providerName: "Mistral" },
+        runtime(),
+      ),
+      false,
+      "an in-scope provider still applies the recent window",
+    );
+  });
 });
