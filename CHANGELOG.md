@@ -7,6 +7,7 @@
 - Use public npm `1.11.0` dependencies and add reactive picker, live-preference and current-selection tests.
 - Match the sibling README structure, sanitize examples and keep Developing sections to commands and essentials.
 - Simplify provider-scope lookaheads without changing their exact matching behavior.
+- Sort ModelPicker providers case-insensitively by display name with provider-id tie-breaking, preserving catalog model order within each provider.
 
 ## [0.1.0]
 

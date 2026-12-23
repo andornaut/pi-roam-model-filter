@@ -10,7 +10,8 @@ Filter Pi Roam's ModelPicker lists with provider-scoped latest-version rules, re
 - A public `ModelPicker` component replacement for stock Pi Roam `1.11.0`; no core fork or private API
 - Latest-alias and clear version-family filtering, including base-integer ids within a multi-part family
 - Provider-scoped latest, exclusion, allowlist and recent-date rules
-- Live personal preferences, with the current choice and provider/model ordering preserved
+- Case-insensitive alphabetical provider groups with provider-id tie-breaking; catalog model order is preserved within each provider
+- Live personal preferences and current-choice preservation
 - Best-effort released dates and device-local definition-change history for updated dates
 - No changes to the full catalog, read-only counts, name lookups or agent-facing model availability
 
@@ -125,7 +126,8 @@ When an enabled recent filter applies to a provider, the plugin keeps a capped (
 ## Limitations
 
 - Only ModelPicker is filtered. **Change model… and `@` model mentions are not filtered.**
-- The replacement uses popovers at every width rather than the built-in mobile sheet, and does not reproduce the built-in recent-provider reordering.
+- Providers are sorted case-insensitively by display name, then provider id. Models keep catalog order within each provider; current/recent-provider reordering is not used.
+- The replacement uses popovers at every width rather than the built-in mobile sheet.
 - Public picker props expose the current choice but not workspace or agent context; the bundled rules use only model and provider data.
 - Recent dates are best effort. Unknown dates remain visible, and local update history begins only when a recent filter observes a model.
 - Allowlists require explicit approval for each new model family.

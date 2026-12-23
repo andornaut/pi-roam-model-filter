@@ -306,14 +306,27 @@ function ModelItem({ item }: { readonly item: ChoiceItem }) {
 
 function flatItems(models: readonly ProviderRows[] | undefined): ChoiceItem[] {
 	if (models === undefined) return [];
-	return models.flatMap((provider) =>
-		provider.models.map((info) => ({
-			key: `${provider.provider}:${info.model}`,
-			provider: provider.provider,
-			providerName: provider.name,
-			info,
-		})),
-	);
+	return models
+		.flatMap((provider) =>
+			provider.models.map((info) => ({
+				key: `${provider.provider}:${info.model}`,
+				provider: provider.provider,
+				providerName: provider.name,
+				info,
+			})),
+		)
+		.sort(compareItems);
+}
+
+/** Case-insensitive provider name, then id. Stable sorting keeps catalog model order within each provider. */
+function compareItems(left: ChoiceItem, right: ChoiceItem): number {
+	return compareText(left.providerName, right.providerName) || compareText(left.provider, right.provider);
+}
+
+function compareText(left: string, right: string): number {
+	const a = left.toLowerCase();
+	const b = right.toLowerCase();
+	return a < b ? -1 : a > b ? 1 : 0;
 }
 
 function groups(items: readonly ChoiceItem[]): [string, ChoiceItem[]][] {

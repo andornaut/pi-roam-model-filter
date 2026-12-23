@@ -37,14 +37,23 @@ function choice(index: number): ModelChoice {
 	return { provider: provider.provider, model: provider.models[index]!.model, thinking: "medium" };
 }
 
-function Probe({ value }: { readonly value: ModelChoice | null }) {
-	return <ModelPicker models={[provider]} value={value} onChange={() => {}} />;
+function Probe({
+	value,
+	rows = [provider],
+}: {
+	readonly value: ModelChoice | null;
+	readonly rows?: readonly ProviderRows[];
+}) {
+	return <ModelPicker models={rows} value={value} onChange={() => {}} />;
 }
 
 let page: PageStandIns | undefined;
 afterEach(() => page?.close(context));
 
-async function openPicker(value: ModelChoice | null): Promise<PageStandIns> {
+async function openPicker(
+	value: ModelChoice | null,
+	rows: readonly ProviderRows[] = [provider],
+): Promise<PageStandIns> {
 	page = await pageStandIns(
 		{
 			builtIns: ["preferences"],
@@ -53,7 +62,7 @@ async function openPicker(value: ModelChoice | null): Promise<PageStandIns> {
 		},
 		context,
 	);
-	page.render(<Probe value={value} />);
+	page.render(<Probe value={value} rows={rows} />);
 	await page.user.click(await page.screen.findByRole("combobox", { name: "Model" }));
 	return page;
 }
@@ -61,6 +70,11 @@ async function openPicker(value: ModelChoice | null): Promise<PageStandIns> {
 const optionIds = () =>
 	[...document.querySelectorAll<HTMLElement>("[data-providers-model]")].map((element) =>
 		element.getAttribute("data-providers-model"),
+	);
+
+const groupIds = () =>
+	[...document.querySelectorAll<HTMLElement>("[data-providers-group]")].map((element) =>
+		element.getAttribute("data-providers-group"),
 	);
 
 it("filters the public picker and follows preference updates without editing the catalog", async () => {
@@ -76,6 +90,27 @@ it("filters the public picker and follows preference updates without editing the
 		["mistral-large-2512", "mistral-large-latest", "other-model"],
 	);
 	assert.deepEqual(standing.errors, []);
+});
+
+it("sorts providers alphabetically while preserving model order within each provider", async () => {
+	const zeta: ProviderRows = {
+		...provider,
+		provider: "zeta" as ProviderId,
+		name: "Zeta",
+		providerName: "Zeta",
+		models: [model("z-model", "Z Model")],
+	};
+	const alpha: ProviderRows = {
+		...provider,
+		provider: "alpha" as ProviderId,
+		name: "alpha",
+		providerName: "alpha",
+		models: [model("z-last", "Z Last"), model("a-first", "A First")],
+	};
+	await openPicker(null, [zeta, provider, alpha]);
+	await waitFor(() => assert.deepEqual(groupIds(), ["alpha", "mistral-login", "zeta"]));
+	assert.deepEqual(optionIds(), ["z-last", "a-first", "mistral-large-latest", "other-model", "z-model"]);
+	assert.deepEqual(page!.errors, []);
 });
 
 it("always keeps the current choice even when a predicate rejects it", async () => {
