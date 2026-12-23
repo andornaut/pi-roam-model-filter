@@ -11,13 +11,15 @@ import { messages } from "./messages.ts";
 import { ModelPickerReplacement } from "./model-picker.tsx";
 
 export default defineFacet((_host, self) => {
-	preferenceView(self, {
-		preference: ModelFilters,
-		title: messages.message("preferenceTitle"),
-		group: messages.message("preferenceGroup"),
-		description: messages.message("preferenceDescription"),
-		component: ModelFilterForm,
-	});
-	self.contribute(Translations, messages.translations);
-	self.contribute(Components, [componentOf(ModelPicker, ModelPickerReplacement, { replaces: true })]);
+  preferenceView(self, {
+    preference: ModelFilters,
+    title: messages.message("preferenceTitle"),
+    group: messages.message("preferenceGroup"),
+    description: messages.message("preferenceDescription"),
+    component: ModelFilterForm,
+  });
+  self.contribute(Translations, messages.translations);
+  self.contribute(Components, [
+    componentOf(ModelPicker, ModelPickerReplacement, { replaces: true }),
+  ]);
 });
