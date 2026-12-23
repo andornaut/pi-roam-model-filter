@@ -11,7 +11,9 @@ Filter Pi Roam's ModelPicker lists with provider-scoped latest-version rules, re
 - Latest-alias and clear version-family filtering, including base-integer ids within a multi-part family
 - Provider-scoped latest, exclusion, allowlist and recent-date rules
 - Case-insensitive alphabetical provider groups with provider-id tie-breaking; catalog model order is preserved within each provider
-- Live personal preferences and current-choice preservation
+- One live installation-wide Settings list, discovered by kind with no hardcoded runtime thing id
+- A registered Settings form reusable through public `ThingPart`, plus current-choice preservation
+- Fail-open behavior with the full catalog when shared Settings are missing, ambiguous or unavailable
 - Best-effort released dates and device-local definition-change history for updated dates
 - No changes to the full catalog, read-only counts, name lookups or agent-facing model availability
 
@@ -21,6 +23,8 @@ Filter Pi Roam's ModelPicker lists with provider-scoped latest-version rules, re
 - Node.js `26.15.1` or later for development
 
 ## Installation
+
+The installation-wide storage change and its migration require separate explicit approval. See the [export, seed and rollback runbook](./docs/installation-migration.md); it is a plan, not an executed migration.
 
 From a local checkout, with Pi Roam running:
 
@@ -39,7 +43,7 @@ Installation asks for confirmation; noninteractive use requires `--yes`. Apply e
 
 ## Configuration
 
-Open **Preferences → Models → Model filters**:
+Open **Pi → Settings → Model filters**. The central **Installation Settings** app can reuse the same registered form through public `ThingPart`. Every surface edits the same installation-wide list:
 
 - **Latest versions only** turns latest-family filtering on or off. Its optional **provider regex** limits where it applies.
 - **Model regex (exclusion)** adds a rule that hides matching models. Choose **Add exclusion** to add it.
@@ -71,7 +75,7 @@ This is not authoritative upstream release or deprecation metadata. Pi Roam's cu
 
 ### Example: our current configuration
 
-This is our current rule order as a complete, copy-paste example. It keeps the Mistral 5 family and all llama.cpp models, applies latest-version filtering elsewhere, allows only the named families, and excludes OpenAI Healthcare. **No recent-date rule is enabled.**
+This is our current rule order as a complete, copy-paste example and the candidate's `SEED_FILTERS` value. It keeps the Mistral 5 family and all llama.cpp models, applies latest-version filtering elsewhere, allows only the named families, and excludes OpenAI Healthcare. **No recent-date rule is enabled.**
 
 ```json
 {
@@ -113,19 +117,20 @@ With these rules:
 
 ## Usage
 
-1. Open **Preferences → Models → Model filters**, adjust the rules and choose **Save filters**.
+1. Open the installation-wide **Model filters** Settings form, adjust the rules and choose **Save filters**.
 2. Open ModelPicker in a composer, start/project form or session defaults and choose one of the filtered models.
 3. Use **Change model…** or `@` mentions when you need the original, unfiltered catalog.
 
 ## Privacy and safety
 
-The plugin reads model ids, display names and definitions from provider rows, plus the signed-in person's filter preference. It reads no credentials or message content and makes no network requests. Preference storage is provided by `pi.preferences`.
+The plugin reads model ids, display names and definitions from provider rows, plus the installation-wide Model filters Settings thing. It reads no credentials or message content and makes no network requests. Active storage is provided by the public things layer. The legacy `pi.preferences` declaration remains only so a separately approved migration can export the signed-in person's old value; active filtering neither reads nor writes that personal value, and no candidate code deletes it.
 
 When an enabled recent filter applies to a provider, the plugin keeps a capped (5,000-entry), device-local `localStorage` history cache containing provider/model ids, definition hashes and first-seen, last-seen and actual last-changed timestamps. First sight has no last-changed timestamp. Storage is best effort: malformed, unavailable or full storage never breaks selection. Clearing this site's local storage resets the history. A `WeakMap` separately caches each raw catalog array's latest-family hidden ids until that array changes.
 
 ## Limitations
 
 - Only ModelPicker is filtered. **Change model… and `@` model mentions are not filtered.**
+- Missing or multiple shared Settings things fail open with the full catalog rather than selecting an arbitrary list.
 - Providers are sorted case-insensitively by display name, then provider id. Models keep catalog order within each provider; current/recent-provider reordering is not used.
 - The replacement uses popovers at every width rather than the built-in mobile sheet.
 - Public picker props expose the current choice but not workspace or agent context; the bundled rules use only model and provider data.

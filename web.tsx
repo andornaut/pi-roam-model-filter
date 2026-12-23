@@ -1,22 +1,25 @@
-// The plugin's page facet on public Pi Roam: register preferences and replace only the ModelPicker component. Change
-// model… and @mentions keep their built-in behavior; no core registry or fork is required.
+// The plugin's page facet: register the installation-wide Settings thing and its reusable form, and replace only
+// ModelPicker. Change model… and @mentions keep their built-in behavior.
 
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { Components, componentOf } from "@earendil-works/pi-roam/v1/web";
-import { preferenceView } from "@earendil-works/pi-roam/v1/web/preferences";
+import {
+  Components,
+  componentOf,
+  SettingsIcon,
+  thingPage,
+} from "@earendil-works/pi-roam/v1/web";
 import { ModelPicker } from "@earendil-works/pi-roam/v1/web/providers";
-import { ModelFilters } from "./contract.ts";
+import { MODEL_FILTERS_READ, ModelFiltersKind } from "./contract.ts";
 import { ModelFilterForm } from "./form.tsx";
 import { messages } from "./messages.ts";
 import { ModelPickerReplacement } from "./model-picker.tsx";
 
 export default defineFacet((_host, self) => {
-  preferenceView(self, {
-    preference: ModelFilters,
+  thingPage(self, ModelFiltersKind, {
     title: messages.message("preferenceTitle"),
-    group: messages.message("preferenceGroup"),
-    description: messages.message("preferenceDescription"),
-    component: ModelFilterForm,
+    icon: SettingsIcon,
+    views: [],
+    settings: { component: ModelFilterForm, read: MODEL_FILTERS_READ },
   });
   self.contribute(Translations, messages.translations);
   self.contribute(Components, [

@@ -1,15 +1,20 @@
-// Text shown in the personal Model filters preference and its form.
+// Text shown by the installation-wide Model filters Settings thing, its form and the inactive legacy export.
 
 import { modelFilterPlugin } from "./plugin.ts";
 
 export const messages = modelFilterPlugin.messages({
   en: {
     preferenceTitle: "Model filters",
-    preferenceGroup: "Models",
     preferenceDescription:
-      "Choose which models appear in selection lists. Every enabled filter must pass.",
+      "Choose which models appear in selection lists for this Pi. Every enabled filter must pass.",
+    tickRead: "Read the installation-wide model filters",
+    tickEdit: "Edit the installation-wide model filters",
+    readOnlyNote:
+      "These installation-wide filters are read-only here. Open the Settings thing where you have Edit access to change them.",
+    multipleSettings:
+      "More than one installation-wide Model filters Settings thing was found. Showing the full catalog until this is resolved.",
     settingsNote:
-      "Filters apply to ModelPicker choices in composers, start/project forms and session defaults. Change model… and @mentions are not filtered. Provider scopes are optional. The current selection, read-only catalog and agent availability are unchanged.",
+      "Filters apply to ModelPicker choices in composers, start/project forms and session defaults. Change model… and @mentions are not filtered. Provider scopes are optional. The current selection, read-only catalog and agent availability are unchanged. If shared Settings are unavailable, the picker fails open and shows the full catalog.",
     latestLabel: "Latest versions only",
     latestDescription:
       "Hide superseded models using latest aliases and clear version families.",

@@ -1,7 +1,7 @@
 {
   "name": "@andornaut/pi-roam-model-filter",
   "version": "0.1.0",
-  "description": "Provider-scoped latest, regex and best-effort recent-date filters for Pi Roam's model selection lists.",
+  "description": "Installation-wide provider-scoped latest, regex and best-effort recent-date filters for Pi Roam's model selection lists.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -19,7 +19,8 @@
   ],
   "type": "module",
   "exports": {
-    "./contract": "./contract.ts"
+    "./contract": "./contract.ts",
+    "./migration": "./migration.ts"
   },
   "files": [
     "*.ts",

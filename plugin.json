@@ -3,6 +3,6 @@
   "name": "andornaut.model-filter",
   "version": "0.1.0",
   "title": "Model filter",
-  "description": "Provider-scoped latest, regex and best-effort recent-date filters for Pi Roam's model selection lists.",
+  "description": "Installation-wide provider-scoped latest, regex and best-effort recent-date filters for Pi Roam's model selection lists.",
   "requires": ["pi.preferences", "pi.providers"]
 }
