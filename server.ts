@@ -1,5 +1,5 @@
-// The active Pi-wide Settings thing and the legacy preference declaration. The preference remains registered only so a
-// separately approved migration can export its stored rows; this facet never reads, migrates or deletes those rows.
+// The active Pi-wide Settings thing and the inactive legacy preference declaration. The preference remains registered
+// for versioned reads and older-holder compatibility; this facet never reads or deletes its stored rows directly.
 
 import { defineFacet } from "@earendil-works/pi-roam/v1";
 import { thingServer } from "@earendil-works/pi-roam/v1/server";

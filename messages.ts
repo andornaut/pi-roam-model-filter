@@ -1,4 +1,4 @@
-// Text shown by the installation-wide Model filters Settings thing, its form and the inactive legacy export.
+// Text shown by the installation-wide Model filters Settings thing and its form.
 
 import { modelFilterPlugin } from "./plugin.ts";
 

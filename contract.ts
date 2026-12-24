@@ -1,5 +1,5 @@
-// The active installation-wide Settings kind and the legacy personal preference, retained only so its stored value can
-// be exported during a separately approved migration. Filter meaning and validation stay shared by both declarations.
+// The active installation-wide Settings kind and the inactive legacy personal preference. Versioned declarations keep
+// older holders and stored rows compatible; filter meaning and validation stay shared by both declarations.
 
 import {
   arr,
