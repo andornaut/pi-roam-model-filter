@@ -53,9 +53,9 @@ Provider regexes are also case-insensitive and are tested against both the provi
 
 For example, `acme-model-latest` supersedes `acme-model-2508`, `acme-model-5-4` supersedes `acme-model-5-3`, and `acme-model-5-6` supersedes both `acme-model-5-5` and the base `acme-model-5`. A distinct variant remains when no newer version exists in that variant.
 
-### Example: our current configuration
+### Example configuration
 
-This is our current rule order as a complete, copy-paste example and the `SEED_FILTERS` value. It keeps the Mistral 5 family and all llama.cpp models, applies latest-version filtering elsewhere, allows only the named families and excludes OpenAI Healthcare.
+These are the default rules (`SEED_FILTERS`) a first install gets. They keep the Mistral 5 family and all llama.cpp models, apply latest-version filtering elsewhere, allow only the named families and exclude OpenAI Healthcare.
 
 ```json
 {
