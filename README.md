@@ -55,7 +55,7 @@ For example, `acme-model-latest` supersedes `acme-model-2508`, `acme-model-5-4` 
 
 ### Example configuration
 
-These are the default rules (`SEED_FILTERS`) a first install gets. They keep the Mistral 5 family and all llama.cpp models, apply latest-version filtering elsewhere, allow only the named families and exclude OpenAI Healthcare.
+These are the default rules (`SEED_FILTERS`) a first install gets. They keep the Mistral 5 family, the DeepSeek and GLM models of Mistral Vibe and all llama.cpp models, apply latest-version filtering elsewhere, allow only the named families and exclude OpenAI Healthcare.
 
 ```json
 {
@@ -68,7 +68,7 @@ These are the default rules (`SEED_FILTERS`) a first install gets. They keep the
     {
       "kind": "only",
       "enabled": true,
-      "provider": "^(?!(?:mistral|llama\\.cpp)$)",
+      "provider": "^(?!(?:mistral|mistral vibe|llama\\.cpp)$)",
       "pattern": "(?:^|[^a-z])(?:fable|opus|sonnet|haiku|astra|sol|terra|luna)(?:$|[^a-z])"
     },
     {
@@ -76,6 +76,12 @@ These are the default rules (`SEED_FILTERS`) a first install gets. They keep the
       "enabled": true,
       "provider": "^mistral$",
       "pattern": "^mistral[- ]5\\b"
+    },
+    {
+      "kind": "only",
+      "enabled": true,
+      "provider": "^mistral vibe$",
+      "pattern": "^(?:mistral[- ]5\\b|deepseek|zai-glm)"
     },
     {
       "kind": "exclude",
@@ -91,7 +97,7 @@ The provider lookaheads omit a trailing `.*` because only a boolean match is nee
 
 With these rules:
 
-- **ModelPicker:** only the approved latest families remain, Mistral is limited to its 5 family, llama.cpp bypasses latest filtering, and Healthcare variants are excluded.
+- **ModelPicker:** only the approved latest families remain, Mistral is limited to its 5 family, Mistral Vibe to the Mistral 5, DeepSeek and GLM families, llama.cpp bypasses latest filtering, and Healthcare variants are excluded.
 - **Current choice:** remains visible even if it later stops matching the rules.
 - **Other surfaces:** Change model… and `@` mentions show their original, unfiltered catalogs.
 

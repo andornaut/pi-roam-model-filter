@@ -179,7 +179,7 @@ describe("the installation-wide Settings declaration", () => {
         {
           kind: "only",
           enabled: true,
-          provider: "^(?!(?:mistral|llama\\.cpp)$)",
+          provider: "^(?!(?:mistral|mistral vibe|llama\\.cpp)$)",
           pattern:
             "(?:^|[^a-z])(?:fable|opus|sonnet|haiku|astra|sol|terra|luna)(?:$|[^a-z])",
         },
@@ -188,6 +188,12 @@ describe("the installation-wide Settings declaration", () => {
           enabled: true,
           provider: "^mistral$",
           pattern: "^mistral[- ]5\\b",
+        },
+        {
+          kind: "only",
+          enabled: true,
+          provider: "^mistral vibe$",
+          pattern: "^(?:mistral[- ]5\\b|deepseek|zai-glm)",
         },
         {
           kind: "exclude",

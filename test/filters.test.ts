@@ -10,7 +10,11 @@ import type {
   ProviderRows,
 } from "@earendil-works/pi-roam/v1/providers";
 
-import { DEFAULT_FILTERS, type FilterSettings } from "../contract.ts";
+import {
+  DEFAULT_FILTERS,
+  type FilterSettings,
+  SEED_FILTERS,
+} from "../contract.ts";
 import {
   exclusionRegex,
   filterModelRows,
@@ -368,6 +372,34 @@ describe("provider scopes and only filters", () => {
 });
 
 describe("the requested provider configuration", () => {
+  it("keeps Mistral Vibe's Mistral 5, DeepSeek and GLM models by default", () => {
+    const ids = [
+      "mistral-large-4-0",
+      "mistral-5-0-flash",
+      "mistral-5-0-nano",
+      "mistral-medium-latest",
+      "zai-glm-5-3",
+      "zai-glm-5-3-flash",
+      "deepseek-v4-1-flash-1017",
+    ];
+    const vibe: ProviderRows = {
+      ...provider,
+      name: "Mistral Vibe",
+      providerName: "Mistral Vibe",
+      models: ids.map((id) => model(id, id)),
+    };
+    assert.deepEqual(
+      ids.filter((_, at) => included(SEED_FILTERS, at, vibe)),
+      [
+        "mistral-5-0-flash",
+        "mistral-5-0-nano",
+        "zai-glm-5-3",
+        "zai-glm-5-3-flash",
+        "deepseek-v4-1-flash-1017",
+      ],
+    );
+  });
+
   it("keeps Mistral 5 and all llama.cpp models, allows named families and excludes OpenAI Healthcare", () => {
     const settings: FilterSettings = {
       filters: [

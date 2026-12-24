@@ -94,7 +94,7 @@ export const SEED_FILTERS: FilterSettings = {
     {
       kind: "only",
       enabled: true,
-      provider: "^(?!(?:mistral|llama\\.cpp)$)",
+      provider: "^(?!(?:mistral|mistral vibe|llama\\.cpp)$)",
       pattern:
         "(?:^|[^a-z])(?:fable|opus|sonnet|haiku|astra|sol|terra|luna)(?:$|[^a-z])",
     },
@@ -103,6 +103,12 @@ export const SEED_FILTERS: FilterSettings = {
       enabled: true,
       provider: "^mistral$",
       pattern: "^mistral[- ]5\\b",
+    },
+    {
+      kind: "only",
+      enabled: true,
+      provider: "^mistral vibe$",
+      pattern: "^(?:mistral[- ]5\\b|deepseek|zai-glm)",
     },
     {
       kind: "exclude",
