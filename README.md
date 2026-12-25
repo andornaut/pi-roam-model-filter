@@ -35,7 +35,7 @@ This is a Pi Roam plugin. `pi install` does not load it into the `pi` CLI.
 
 ## Configuration
 
-Open **Pi → Settings → Model filters**. The [Plugin Settings](https://github.com/andornaut/pi-roam-plugin-settings) app can reuse the same registered form through public `ThingPart`. Every surface edits the same installation-wide list:
+Open **Pi → Settings → Model filters**. The [Plugin settings](https://github.com/andornaut/pi-roam-plugin-settings) app can reuse the same registered form through public `ThingPart`. Every surface edits the same installation-wide list:
 
 - **Latest versions only** turns latest-family filtering on or off. Its optional **provider regex** limits where it applies.
 - **Add filter** chooses **Exclusion filter** or **Only filter**. The selected type reveals its fields, including an optional **provider regex**. Submitting appends to the configured list above and resets the add form.

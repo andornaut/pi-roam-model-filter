@@ -66,6 +66,9 @@
     "typescript-7": "npm:typescript@7.1.2",
     "typescript-eslint": "^8.77.0"
   },
+  "overrides": {
+    "semver": "7.8.6"
+  },
   "scripts": {
     "format": "prettier --write . && eslint --fix .",
     "lint": "prettier --check . && eslint --max-warnings 0 .",
@@ -73,8 +76,5 @@
     "test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"test/*.test.ts\"",
     "test:page": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/page --test --test-timeout=120000 --test-force-exit \"test/*.test.tsx\"",
     "prepare": "husky"
-  },
-  "overrides": {
-    "semver": "7.8.6"
   }
 }
