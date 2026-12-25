@@ -1,5 +1,6 @@
-// Active filter schemas, versioned legacy reads and the installation Settings seed. Version 1 values migrate without
-// Recent entries, while the active seed exactly matches Andornaut's documented current filters.
+// Active filter schemas, versioned legacy reads and the installation-wide Settings seed.
+// Version 1 values migrate without Recent entries, while the active seed exactly matches Andornaut's documented
+// current filters.
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";

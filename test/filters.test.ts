@@ -1,4 +1,4 @@
-// The typed-list to picker-predicate mapping: latest and regex exclusions compose, disabled entries do nothing,
+// The typed-list to picker-predicate mapping: latest, exclusion and only filters compose, disabled entries do nothing,
 // patterns match id or display name case-insensitively, and invalid stored patterns are skipped safely.
 
 import assert from "node:assert/strict";
@@ -43,16 +43,14 @@ const provider: ProviderRows = {
     model("other-model", "Another Model"),
   ],
 };
-const context = { workspace: undefined, agents: "new", choice: null } as const;
-
-/** Whether every contributed predicate includes `at`. */
+/** Whether every compiled predicate includes `at`. */
 function included(
   settings: FilterSettings,
   at: number,
   row: ProviderRows = provider,
 ): boolean {
   return filtersOf(settings).every((filter) =>
-    filter.include(row.models[at]!, row, context),
+    filter.include(row.models[at]!, row),
   );
 }
 

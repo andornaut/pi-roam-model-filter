@@ -1,6 +1,6 @@
 # Container checks
 
-The Make/container convention follows `github-config-drift`. Each repository owns its implementation and CI. Native commands may run directly on the host when invoked there, but Make invokes those commands in containers. Test execution remains isolated.
+The Make/container convention follows `github-config-drift`. Each repository owns its implementation and CI. Make invokes every check in filesystem-isolated containers.
 
 ## Commands
 
@@ -32,7 +32,7 @@ Checks run as nonroot UID `19001`, with temporary HOME and scratch storage, a re
 
 Dependency installation uses `npm ci --maxsockets=1` to stay within the default `nofile=256:256` limit. All other isolation settings are unchanged.
 
-Projects write ordinary build outputs. The shared helper also permits an explicit output-directory bind when a project needs files from a container. Artifacts remain in scratch unless an output directory is explicitly supplied.
+Projects write ordinary build outputs. The shared helper also permits an explicit output-directory bind when a project needs files from a container. Artifacts stay in scratch during the run unless an output directory is explicitly supplied.
 
 ## References
 

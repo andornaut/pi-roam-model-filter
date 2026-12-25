@@ -9,7 +9,7 @@ Pi Roam plugin that shortens the model picker with latest-version, exclusion and
 
 - A public `ModelPicker` component replacement for stock Pi Roam `1.11.0`; no core fork or private API
 - Latest-alias and clear version-family filtering, including base-integer ids within a multi-part family
-- Provider-scoped latest, exclusion and allowlist rules
+- Provider-scoped latest, exclusion and only rules
 - Case-insensitive alphabetical provider groups with provider-id tie-breaking; catalog model order is preserved within each provider
 - One live installation-wide Settings list, discovered by kind with no hardcoded runtime thing id
 - A registered Settings form reusable through public `ThingPart`, plus current-choice preservation
@@ -39,7 +39,7 @@ Open **Pi → Settings → Model filters**. The [Plugin Settings](https://github
 
 - **Latest versions only** turns latest-family filtering on or off. Its optional **provider regex** limits where it applies.
 - **Add filter** chooses **Exclusion filter** or **Only filter**. The selected type reveals its fields, including an optional **provider regex**. Submitting appends to the configured list above and resets the add form.
-- Every entry has an enable switch and an optional, separately labeled **provider regex**. Exclusion and allowlist entries also have a separately labeled **model regex**. **Save filters** writes the whole list atomically; **Cancel** discards the draft.
+- Every entry has an enable switch and an optional, separately labeled **provider regex**. Exclusion and only entries also have a separately labeled **model regex**. **Save filters** writes the whole list atomically; **Cancel** discards the draft.
 
 Each configured filter has a header naming its type. Horizontal rules appear only between complete filters, never between a filter's fields. Major sections have generous spacing, and the add form shows only the selected type's fields.
 
@@ -95,12 +95,12 @@ These are the default rules (`SEED_FILTERS`) a first install gets. They keep the
 }
 ```
 
-The provider lookaheads omit a trailing `.*` because only a boolean match is needed; the family scope also shares one end anchor across its alternatives. The family allowlist uses letter boundaries so `sol` does not match `console`. Mistral uses a positive only rule instead of a negative-lookahead rejection. The OpenAI and Anthropic allowlists are default-deny, so new families require explicit approval; targeted exclusions such as Healthcare are layered on top.
+The provider lookaheads omit a trailing `.*` because only a boolean match is needed; the family scope also shares one end anchor across its alternatives. The family only filter uses letter boundaries so `sol` does not match `console`. Mistral uses a positive only rule instead of a negative-lookahead rejection. The general only filter is default-deny for OpenAI and Anthropic, so new families require explicit approval; the targeted OpenAI Healthcare exclusion is layered on top.
 
 With these rules:
 
-- **ModelPicker:** only the approved latest families remain, Mistral is limited to its 5 family, Mistral Vibe to the Mistral 5, DeepSeek and GLM families, llama.cpp bypasses latest filtering, and Healthcare variants are excluded.
-- **Current choice:** remains visible even if it later stops matching the rules.
+- **ModelPicker:** only the approved latest families remain, Mistral is limited to its 5 family, Mistral Vibe to the Mistral 5, DeepSeek and GLM families, llama.cpp bypasses latest filtering, and OpenAI Healthcare variants are excluded.
+- **Current choice:** remains visible when catalogued even if it later stops matching the rules.
 - **Other surfaces:** Change model… and `@` mentions show their original, unfiltered catalogs.
 
 ## Usage
@@ -122,7 +122,7 @@ A `WeakMap` caches each raw catalog array's latest-family hidden ids until that 
 - Providers are sorted case-insensitively by display name, then provider id. Models keep catalog order within each provider; current-provider reordering is not used.
 - The replacement uses popovers at every width rather than the built-in mobile sheet.
 - Public picker props expose the current choice but not workspace or agent context; the bundled rules use only model and provider data.
-- Allowlists require explicit approval for each new model family.
+- The default only filters require explicit approval for each new model family.
 
 ## Developing
 

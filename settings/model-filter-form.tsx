@@ -1,4 +1,4 @@
-// The installation-wide Model filters form: a latest switch with optional provider scope, regex inputs that add
+// The installation-wide Model filters form: latest entries with optional provider scope, regex inputs that add
 // exclude/only entries and labeled model/provider controls for each saved pattern.
 // The whole draft is saved atomically.
 
@@ -26,24 +26,33 @@ import type {
   FilterSetting,
   MODEL_FILTERS_READ,
   ModelFiltersKind,
-} from "./contract.ts";
-import { exclusionRegex } from "./filters.ts";
-import { messages } from "./messages.ts";
+} from "../contract.ts";
+import { exclusionRegex } from "../filters.ts";
+import { messages } from "../messages.ts";
 
 type AddKind = "" | "exclude" | "only";
 
 const FULL_WIDTH = { width: "100%" } as const;
 
-/** Set or clear an entry's optional provider scope, trimming the pattern. */
+/** Set or clear an entry's optional provider scope, keeping the raw text so editing never eats keystrokes. */
 function withProvider(entry: FilterSetting, value: string): FilterSetting {
   const next = { ...entry };
-  const provider = value.trim();
-  if (provider.length > 0) {
-    next.provider = provider;
+  if (value.length > 0) {
+    next.provider = value;
   } else {
     delete next.provider;
   }
   return next;
+}
+
+/** Row keys ignore editable fields so typing cannot remount an input; occurrences distinguish repeated kinds. */
+function keyedEntries(entries: readonly FilterSetting[]) {
+  const seen = new Map<string, number>();
+  return entries.map((entry) => {
+    const occurrence = seen.get(entry.kind) ?? 0;
+    seen.set(entry.kind, occurrence + 1);
+    return { entry, key: `${entry.kind}:${occurrence}` };
+  });
 }
 
 /** A filter's type and enable switch, without a list row or a rule around its fields. */
@@ -83,6 +92,39 @@ function FilterHeader({
   );
 }
 
+function LatestProviderField({
+  data,
+  description,
+  label,
+  onChange,
+  placeholder,
+  value,
+}: {
+  readonly data: string | number;
+  readonly description: string;
+  readonly label: string;
+  readonly onChange: (value: string) => void;
+  readonly placeholder: string;
+  readonly value: string;
+}) {
+  return (
+    <Field.Root>
+      <Field.Label>{label}</Field.Label>
+      <Input
+        aria-label={label}
+        autoCapitalize="none"
+        data-latest-provider={data}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        placeholder={placeholder}
+        spellCheck={false}
+        style={FULL_WIDTH}
+        value={value}
+      />
+      <Field.Description>{description}</Field.Description>
+    </Field.Root>
+  );
+}
+
 /** The Pi's provider-scoped latest, exclude and only filters, edited as one draft. */
 export function ModelFilterForm({
   held,
@@ -95,6 +137,9 @@ export function ModelFilterForm({
     readonly FilterSetting[] | null
   >(null);
   const draft = editedDraft ?? stored;
+  const rows = keyedEntries(draft);
+  const latestIndex = draft.findIndex((entry) => entry.kind === "latest");
+  const latest = draft[latestIndex];
   const dirty = editedDraft !== null;
   const [addKind, setAddKind] = useState<AddKind>("");
   const [providerDraft, setProviderDraft] = useState("");
@@ -110,25 +155,25 @@ export function ModelFilterForm({
   };
   const update = (at: number, entry: FilterSetting) =>
     edit(draft.map((current, index) => (index === at ? entry : current)));
+  const addLatest = (entry: FilterSetting) => {
+    if (latest !== undefined) {
+      setValidation(t("duplicateFilter"));
+      return;
+    }
+    edit([...draft, entry]);
+  };
   const setLatest = (enabled: boolean) => {
-    const at = draft.findIndex((entry) => entry.kind === "latest");
-    const current = draft[at];
-    if (current?.kind === "latest") {
-      update(at, { ...current, enabled });
+    if (latest !== undefined) {
+      update(latestIndex, { ...latest, enabled });
     } else {
-      edit([...draft, { kind: "latest", enabled }]);
+      addLatest({ kind: "latest", enabled });
     }
   };
   const setLatestProvider = (provider: string) => {
-    const at = draft.findIndex((entry) => entry.kind === "latest");
-    const current = draft[at];
-    if (current !== undefined) {
-      update(at, withProvider(current, provider));
+    if (latest !== undefined) {
+      update(latestIndex, withProvider(latest, provider));
     } else {
-      edit([
-        ...draft,
-        withProvider({ kind: "latest", enabled: false }, provider),
-      ]);
+      addLatest(withProvider({ kind: "latest", enabled: false }, provider));
     }
   };
   const resetAddForm = () => {
@@ -166,7 +211,7 @@ export function ModelFilterForm({
       ...draft,
       withProvider(
         { kind: addKind, enabled: true, pattern } as FilterSetting,
-        providerDraft,
+        provider,
       ),
     ]);
     resetAddForm();
@@ -180,8 +225,12 @@ export function ModelFilterForm({
         entry.kind === "latest"
           ? entry
           : { ...entry, pattern: entry.pattern.trim() };
-      return withProvider(normalized, normalized.provider ?? "");
+      return withProvider(normalized, (normalized.provider ?? "").trim());
     });
+    if (filters.filter((entry) => entry.kind === "latest").length > 1) {
+      setValidation(t("duplicateFilter"));
+      return;
+    }
     for (const entry of filters) {
       if (
         (entry.kind === "exclude" || entry.kind === "only") &&
@@ -228,7 +277,21 @@ export function ModelFilterForm({
     setEditedDraft(null);
     resetAddForm();
   };
-  const latest = draft.find((entry) => entry.kind === "latest");
+  const removeAt = (at: number) =>
+    edit(draft.filter((_, index) => index !== at));
+  const removeButton = (at: number) => (
+    <div>
+      <Button
+        aria-label={`${t("removeFilter")} ${at + 1}`}
+        data-remove-filter={at}
+        iconStart={<DeleteIcon />}
+        onClick={() => removeAt(at)}
+        hierarchy="tertiary"
+      >
+        {t("removeFilter")}
+      </Button>
+    </div>
+  );
   const changed =
     dirty ||
     addKind !== "" ||
@@ -245,7 +308,11 @@ export function ModelFilterForm({
     >
       <RowNote>{t("preferenceDescription")}</RowNote>
       <RowNote>{t("settingsNote")}</RowNote>
-      {configure === undefined ? <RowNote>{t("readOnlyNote")}</RowNote> : null}
+      {configure === undefined ? (
+        <RowNote>
+          {t(kept !== null ? "configKeptReadOnlyNote" : "readOnlyNote")}
+        </RowNote>
+      ) : null}
       <Stack gap="small" align="stretch" data-latest-filter="">
         <FilterHeader
           checked={latest?.enabled ?? false}
@@ -254,83 +321,101 @@ export function ModelFilterForm({
           label={t("latestLabel")}
           onChange={setLatest}
         />
-        <Field.Root>
-          <Field.Label>{t("latestProviderLabel")}</Field.Label>
-          <Input
-            aria-label={t("latestProviderLabel")}
-            autoCapitalize="none"
-            data-latest-provider=""
-            onChange={(event) => setLatestProvider(event.currentTarget.value)}
-            placeholder={t("providerPlaceholder")}
-            spellCheck={false}
-            style={FULL_WIDTH}
-            value={latest?.provider ?? ""}
-          />
-          <Field.Description>{t("providerDescription")}</Field.Description>
-        </Field.Root>
+        <LatestProviderField
+          data=""
+          description={t("providerDescription")}
+          label={t("latestProviderLabel")}
+          onChange={setLatestProvider}
+          placeholder={t("providerPlaceholder")}
+          value={latest?.provider ?? ""}
+        />
+        {latest === undefined ? null : removeButton(latestIndex)}
       </Stack>
-      {draft.map((entry, index) =>
-        entry.kind === "latest" ? null : (
-          <Fragment key={`${entry.kind}-${entry.pattern}`}>
+      {rows.map(({ entry, key }, index) =>
+        entry.kind === "latest" && index === latestIndex ? null : (
+          <Fragment key={key}>
             <Separator data-filter-separator="" />
-            <Stack gap="small" align="stretch" data-filter-index={index}>
+            <Stack
+              gap="small"
+              align="stretch"
+              data-filter-index={index}
+              data-latest-filter={entry.kind === "latest" ? "" : undefined}
+            >
               <FilterHeader
                 checked={entry.enabled}
-                data={{ "data-filter-enabled": String(index) }}
+                data={
+                  entry.kind === "latest"
+                    ? { "data-latest-enabled": String(index) }
+                    : { "data-filter-enabled": String(index) }
+                }
                 description={t(
-                  entry.kind === "exclude"
-                    ? "excludeDescription"
-                    : "onlyDescription",
+                  entry.kind === "latest"
+                    ? "latestDescription"
+                    : entry.kind === "exclude"
+                      ? "excludeDescription"
+                      : "onlyDescription",
                 )}
                 label={t(
-                  entry.kind === "exclude"
-                    ? "excludeFilterLabel"
-                    : "onlyFilterLabel",
+                  entry.kind === "latest"
+                    ? "latestLabel"
+                    : entry.kind === "exclude"
+                      ? "excludeFilterLabel"
+                      : "onlyFilterLabel",
                 )}
                 onChange={(enabled) => update(index, { ...entry, enabled })}
               />
-              <Field.Root>
-                <Field.Label>{t("modelRegexLabel")}</Field.Label>
-                <Input
-                  aria-label={t("modelRegexLabel")}
-                  autoCapitalize="none"
-                  data-model-regex-index={index}
-                  placeholder={t("modelRegexPlaceholder")}
-                  readOnly
-                  spellCheck={false}
-                  style={FULL_WIDTH}
-                  value={entry.pattern}
-                />
-              </Field.Root>
-              <Field.Root>
-                <Field.Label>{t("providerLabel")}</Field.Label>
-                <Input
-                  aria-label={t("providerLabel")}
-                  autoCapitalize="none"
-                  data-provider-index={index}
-                  onChange={(event) =>
-                    update(
-                      index,
-                      withProvider(entry, event.currentTarget.value),
-                    )
+              {entry.kind === "latest" ? (
+                <LatestProviderField
+                  data={index}
+                  description={t("providerDescription")}
+                  label={t("latestProviderLabel")}
+                  onChange={(provider) =>
+                    update(index, withProvider(entry, provider))
                   }
                   placeholder={t("providerPlaceholder")}
-                  spellCheck={false}
-                  style={FULL_WIDTH}
                   value={entry.provider ?? ""}
                 />
-              </Field.Root>
-              <div>
-                <Button
-                  aria-label={`${t("removeFilter")} ${index + 1}`}
-                  data-remove-filter={index}
-                  iconStart={<DeleteIcon />}
-                  onClick={() => edit(draft.filter((_, at) => at !== index))}
-                  hierarchy="tertiary"
-                >
-                  {t("removeFilter")}
-                </Button>
-              </div>
+              ) : (
+                <>
+                  <Field.Root>
+                    <Field.Label>{t("modelRegexLabel")}</Field.Label>
+                    <Input
+                      aria-label={t("modelRegexLabel")}
+                      autoCapitalize="none"
+                      data-model-regex-index={index}
+                      onChange={(event) =>
+                        update(index, {
+                          ...entry,
+                          pattern: event.currentTarget.value,
+                        })
+                      }
+                      placeholder={t("modelRegexPlaceholder")}
+                      spellCheck={false}
+                      style={FULL_WIDTH}
+                      value={entry.pattern}
+                    />
+                  </Field.Root>
+                  <Field.Root>
+                    <Field.Label>{t("providerLabel")}</Field.Label>
+                    <Input
+                      aria-label={t("providerLabel")}
+                      autoCapitalize="none"
+                      data-provider-index={index}
+                      onChange={(event) =>
+                        update(
+                          index,
+                          withProvider(entry, event.currentTarget.value),
+                        )
+                      }
+                      placeholder={t("providerPlaceholder")}
+                      spellCheck={false}
+                      style={FULL_WIDTH}
+                      value={entry.provider ?? ""}
+                    />
+                  </Field.Root>
+                </>
+              )}
+              {removeButton(index)}
             </Stack>
           </Fragment>
         ),

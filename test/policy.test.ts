@@ -15,7 +15,6 @@ function models(...ids: string[]): PolicyModel[] {
   return ids.map((model) => ({ model, name: model }));
 }
 
-/** The hidden original ids, sorted for comparison. */
 function hidden(
   ids: readonly string[],
   options: ModelFilterOptions = {},

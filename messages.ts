@@ -1,4 +1,4 @@
-// Text shown by the installation-wide Model filters Settings thing and its form.
+// Text shown by the installation-wide Model filters Settings thing, its form and ModelPicker.
 
 import { modelFilterPlugin } from "./plugin.ts";
 
@@ -7,9 +7,13 @@ export const messages = modelFilterPlugin.messages({
     preferenceTitle: "Model filters",
     preferenceDescription:
       "Choose which models ModelPicker shows for this Pi. Every enabled filter must pass.",
+    allModelsFiltered:
+      "All models are hidden by model filters. Open Pi → Settings → Model filters to change them.",
     tickRead: "Read the installation-wide model filters",
     tickEdit: "Edit the installation-wide model filters",
     readOnlyNote: "Read-only here. Edit at the Pi-root Settings thing.",
+    configKeptReadOnlyNote:
+      "Read-only here. These filters come from configuration; edit the configuration to change them.",
     multipleSettings: [
       "More than one installation-wide Model filters Settings thing was found.",
       "Showing the full catalog until this is resolved.",
@@ -45,6 +49,5 @@ export const messages = modelFilterPlugin.messages({
     invalidRegex: "Enter a valid JavaScript regular expression.",
     invalidProvider: "Enter a valid provider regular expression.",
     duplicateFilter: "That filter is already in the list.",
-    saveFailed: "Could not save model filters.",
   },
 });

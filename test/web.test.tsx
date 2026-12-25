@@ -1,5 +1,6 @@
-// The public ModelPicker replacement on page stand-ins: installation-Settings filters are reactive and discovered by
-// kind, missing Settings fail open, the current choice survives, and the original provider rows are never edited.
+// The public ModelPicker replacement on page stand-ins: installation-wide Settings filters are reactive and
+// discovered by kind, missing Settings fail open, the current choice survives, and the original provider rows are
+// never edited.
 
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
@@ -18,7 +19,10 @@ import {
   standIn,
   standInValue,
 } from "@earendil-works/pi-roam/v1/testing/page";
-import { ModelPicker } from "@earendil-works/pi-roam/v1/web/providers";
+import {
+  ModelPicker,
+  type ModelPickerProps,
+} from "@earendil-works/pi-roam/v1/web/providers";
 import { waitFor } from "@testing-library/dom";
 
 import {
@@ -26,6 +30,7 @@ import {
   type FilterSetting,
   ModelFiltersKind,
 } from "../contract.ts";
+import { messages } from "../messages.ts";
 import web from "../web.tsx";
 
 function model(id: string, name: string): ModelInfo {
@@ -58,13 +63,22 @@ function choice(index: number): ModelChoice {
 }
 
 function Probe({
+  addProvidersAt,
   rows = [provider],
   value,
 }: {
+  readonly addProvidersAt?: ModelPickerProps["addProvidersAt"];
   readonly value: ModelChoice | null;
   readonly rows?: readonly ProviderRows[];
 }) {
-  return <ModelPicker models={rows} value={value} onChange={() => {}} />;
+  return (
+    <ModelPicker
+      addProvidersAt={addProvidersAt}
+      models={rows}
+      value={value}
+      onChange={() => {}}
+    />
+  );
 }
 
 const pi = ids.workspace("pi");
@@ -82,6 +96,7 @@ async function openPicker(
   value: ModelChoice | null,
   rows: readonly ProviderRows[] = [provider],
   settingsCount = 1,
+  addProvidersAt?: ModelPickerProps["addProvidersAt"],
 ): Promise<PageStandIns> {
   const filters = standInValue<FilterSetting[]>(DEFAULT_FILTERS.filters);
   stored = filters;
@@ -115,7 +130,9 @@ async function openPicker(
     },
     context,
   );
-  page.render(<Probe value={value} rows={rows} />);
+  page.render(
+    <Probe addProvidersAt={addProvidersAt} value={value} rows={rows} />,
+  );
   await page.user.click(
     await page.screen.findByRole("combobox", { name: "Model" }),
   );
@@ -173,6 +190,7 @@ it("fails open instead of choosing arbitrarily when multiple shared Settings thi
       "other-model",
     ]),
   );
+  assert.ok(await standing.screen.findByText(messages("multipleSettings")));
   assert.deepEqual(standing.errors, []);
 });
 
@@ -203,6 +221,25 @@ it("sorts providers alphabetically while preserving model order within each prov
     "z-model",
   ]);
   assert.deepEqual(page!.errors, []);
+});
+
+it("offers to add a provider when the original catalog is empty", async () => {
+  const standing = await openPicker(null, [], 1, pi);
+  assert.ok(document.querySelector("[data-providers-add-provider]"));
+  assert.deepEqual(standing.errors, []);
+});
+
+it("explains when filters hide the whole catalog without offering to add a provider", async () => {
+  const standing = await openPicker(null, [provider], 1, pi);
+  stored!.set([{ kind: "only", enabled: true, pattern: "no-match" }]);
+  await waitFor(() => assert.deepEqual(optionIds(), []));
+  assert.ok(
+    await standing.screen.findByText(
+      "All models are hidden by model filters. Open Pi → Settings → Model filters to change them.",
+    ),
+  );
+  assert.equal(document.querySelector("[data-providers-add-provider]"), null);
+  assert.deepEqual(standing.errors, []);
 });
 
 it("always keeps the current choice even when a predicate rejects it", async () => {

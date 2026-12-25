@@ -78,7 +78,7 @@ export const FilterList = arr(FilterSetting, { max: 100 });
 export const FilterSettings = obj({ filters: FilterList });
 export type FilterSettings = Static<typeof FilterSettings>;
 
-/** The legacy preference's original default, retained for reading old values and for isolated tests. */
+/** The original default, shared by versioned preferences and malformed-data fallback. */
 export const DEFAULT_FILTERS: FilterSettings = {
   filters: [{ kind: "latest", enabled: true }],
 };

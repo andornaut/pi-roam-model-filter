@@ -11,20 +11,11 @@ import type { FilterSetting, FilterSettings } from "./contract.ts";
 import { modelFilterPlugin } from "./plugin.ts";
 import { hiddenModelIds, type PolicyModel } from "./policy.ts";
 
-/** The choice a predicate is evaluating. The public picker does not expose workspace or agent context. */
-export type ModelChoiceFilterContext = {
-  readonly choice: ModelChoice | null;
-};
-
-/** One selection-list predicate, composed in `order` and then preference order. */
+/** One compiled selection-list predicate with a stable part id and list order. */
 export type ModelChoiceFilter = {
   readonly part: string;
   readonly order: number;
-  readonly include: (
-    model: ModelInfo,
-    provider: ProviderRows,
-    context: ModelChoiceFilterContext,
-  ) => boolean;
+  readonly include: (model: ModelInfo, provider: ProviderRows) => boolean;
 };
 
 /** Each raw provider row's latest-family hidden ids, recomputed only when its catalog array changes. */
@@ -56,7 +47,6 @@ export function exclusionRegex(pattern: string): RegExp | undefined {
   }
 }
 
-/** Whether a compiled regex matches a model id or display name. */
 function matchesRegex(model: PolicyModel, regex: RegExp): boolean {
   return regex.test(model.model) || regex.test(model.name);
 }
@@ -82,7 +72,7 @@ function providerApplies(
   );
 }
 
-/** The enabled entries as core predicates, in list order, with unique registry names. */
+/** The enabled entries as compiled predicates, in list order, with unique part ids. */
 export function filtersOf(
   settings: FilterSettings,
 ): readonly ModelChoiceFilter[] {
@@ -140,7 +130,6 @@ export function filterModelRows(
   if (filters.length === 0) {
     return models;
   }
-  const context: ModelChoiceFilterContext = { choice };
   return models.map((provider) => ({
     ...provider,
     models: provider.models.filter(
@@ -148,7 +137,7 @@ export function filterModelRows(
         (choice !== null &&
           choice.provider === provider.provider &&
           choice.model === model.model) ||
-        filters.every((filter) => filter.include(model, provider, context)),
+        filters.every((filter) => filter.include(model, provider)),
     ),
   }));
 }

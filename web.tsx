@@ -11,9 +11,9 @@ import {
 import { ModelPicker } from "@earendil-works/pi-roam/v1/web/providers";
 
 import { MODEL_FILTERS_READ, ModelFiltersKind } from "./contract.ts";
-import { ModelFilterForm } from "./filters-settings.tsx";
 import { messages } from "./messages.ts";
-import { ModelPickerReplacement } from "./model-picker.tsx";
+import { ModelPickerReplacement } from "./picker/model-picker.tsx";
+import { ModelFilterForm } from "./settings/model-filter-form.tsx";
 
 export default defineFacet((_host, self) => {
   thingPage(self, ModelFiltersKind, {

@@ -31,6 +31,9 @@
   "files": [
     "*.ts",
     "*.tsx",
+    "settings/**/*.tsx",
+    "picker/**/*.ts",
+    "picker/**/*.tsx",
     "plugin.json",
     "README.md",
     "LICENSE"
