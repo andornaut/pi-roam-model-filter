@@ -3,6 +3,6 @@
   "name": "andornaut.model-filter",
   "version": "0.1.0",
   "title": "Model filter",
-  "description": "Installation-wide provider-scoped latest-version, regex exclusion and allowlist filters for Pi Roam's model selection lists.",
+  "description": "Pi Roam plugin that shortens the model picker with latest-version, exclusion and allowlist rules for each provider.",
   "requires": ["pi.preferences", "pi.providers"]
 }

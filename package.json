@@ -1,8 +1,9 @@
 {
   "name": "@andornaut/pi-roam-model-filter",
   "version": "0.1.0",
-  "description": "Installation-wide provider-scoped latest-version, regex exclusion and allowlist filters for Pi Roam's model selection lists.",
+  "description": "Pi Roam plugin that shortens the model picker with latest-version, exclusion and allowlist rules for each provider.",
   "license": "MIT",
+  "author": "andornaut",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/andornaut/pi-roam-model-filter.git"
@@ -11,11 +12,16 @@
     "url": "https://github.com/andornaut/pi-roam-model-filter/issues"
   },
   "homepage": "https://github.com/andornaut/pi-roam-model-filter#readme",
+  "publishConfig": {
+    "access": "public"
+  },
   "keywords": [
+    "pi-package",
     "pi-roam",
-    "plugin",
+    "pi-roam-plugin",
     "models",
-    "model-filter"
+    "model-filter",
+    "model-picker"
   ],
   "type": "module",
   "exports": {
