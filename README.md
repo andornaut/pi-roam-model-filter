@@ -7,7 +7,7 @@ Pi Roam plugin that shortens the model picker with latest-version, exclusion and
 
 ## Features
 
-- A public `ModelPicker` component replacement for stock Pi Roam `1.11.0`; no core fork or private API
+- A public `ModelPicker` component replacement
 - Latest-alias and clear version-family filtering, including base-integer ids within a multi-part family
 - Provider-scoped latest, exclusion and only rules
 - Case-insensitive alphabetical provider groups with provider-id tie-breaking; catalog model order is preserved within each provider
@@ -121,7 +121,7 @@ A `WeakMap` caches each raw catalog array's latest-family hidden ids until that 
 - Missing or multiple shared Settings things fail open with the full catalog rather than selecting an arbitrary list.
 - Providers are sorted case-insensitively by display name, then provider id. Models keep catalog order within each provider; current-provider reordering is not used.
 - The replacement uses popovers at every width rather than the built-in mobile sheet.
-- Public picker props expose the current choice but not workspace or agent context; the bundled rules use only model and provider data.
+- Public picker props expose the current choice and an optional workspace id for adding providers, but no agent context; the bundled rules use only model and provider data.
 - The default only filters require explicit approval for each new model family.
 
 ## Developing
