@@ -1,6 +1,6 @@
 {
   "name": "@andornaut/pi-roam-model-filter",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pi Roam plugin that shortens the model picker with latest-version, exclusion and allowlist rules for each provider.",
   "license": "MIT",
   "author": "andornaut",
