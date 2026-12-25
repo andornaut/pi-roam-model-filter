@@ -1,5 +1,5 @@
-// The installation-wide form through public ThingPart: labeled model/provider fields, atomic writes, outside updates,
-// and read-only behavior for missing Edit, embedding and kept rows.
+// The installation-wide form through public ThingPart: atomic draft commits, validation, pending-write protection,
+// outside updates, grouped fields, and read-only behavior for missing Edit, embedding and kept rows.
 
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
@@ -16,7 +16,7 @@ import {
   standInValue,
 } from "@earendil-works/pi-roam/v1/testing/page";
 import { ThingPart } from "@earendil-works/pi-roam/v1/web";
-import { waitFor, within } from "@testing-library/dom";
+import { fireEvent, waitFor, within } from "@testing-library/dom";
 import type { ReactNode } from "react";
 
 import {
@@ -31,8 +31,14 @@ const pi = ids.workspace("pi");
 const settings = ids.thing("settings", ModelFiltersKind);
 const embedded = <ThingPart part="Settings" thing={settings} workspace={pi} />;
 
+type FilterValue = ReturnType<typeof standInValue<FilterSetting[]>>;
+type ConfigureOverride = (
+  next: FilterSettings,
+  value: FilterValue,
+) => Promise<FilterSettings>;
+
 let page: PageStandIns | undefined;
-let stored: ReturnType<typeof standInValue<FilterSetting[]>> | undefined;
+let stored: FilterValue | undefined;
 afterEach(async () => {
   await page?.close(context);
   // eslint-disable-next-line require-atomic-updates -- tests are sequential; cleanup owns this page
@@ -40,11 +46,12 @@ afterEach(async () => {
   stored = undefined;
 });
 
-/** Open the registered Settings part with a live stand-in filter list. */
+/** Open the registered Settings part with a live stand-in filter list and an optional write override. */
 async function opened(
   node: ReactNode = embedded,
   ticks: readonly string[] = ["read", "edit"],
   kept: KeptFrom | null = null,
+  override?: ConfigureOverride,
 ): Promise<PageStandIns> {
   const value = standInValue<FilterSetting[]>(DEFAULT_FILTERS.filters);
   stored = value;
@@ -69,6 +76,9 @@ async function opened(
         standIn(ModelFiltersKind, ({ self }) => ({
           filters: () => value.watch(self),
           configure: async (next) => {
+            if (override !== undefined) {
+              return override(next, value);
+            }
             value.set(next.filters);
             return next;
           },
@@ -85,8 +95,16 @@ async function opened(
 
 const button = (selector: string) =>
   document.querySelector<HTMLButtonElement>(selector)!;
+const switchControl = (selector: string) =>
+  document.querySelector<HTMLElement>(selector)!;
+const switchDisabled = (selector: string) =>
+  switchControl(selector).hasAttribute("data-disabled");
 const input = () =>
   document.querySelector<HTMLInputElement>("[data-exclusion-input]");
+const onlyInput = () =>
+  document.querySelector<HTMLInputElement>("[data-only-input]");
+const latestProvider = () =>
+  document.querySelector<HTMLInputElement>("[data-latest-provider]")!;
 const writes = () =>
   (page?.log.calls ?? []).filter(({ method }) => method === "configure");
 const saved = (): FilterSettings => {
@@ -97,6 +115,11 @@ const modelRegex = (index: number) =>
   document.querySelector<HTMLInputElement>(
     `[data-model-regex-index='${index}']`,
   );
+const providerRegex = (index: number) =>
+  document.querySelector<HTMLInputElement>(`[data-provider-index='${index}']`);
+const filterRows = () => [
+  ...document.querySelectorAll<HTMLElement>("[data-filter-index]"),
+];
 const latestRows = () => [
   ...document.querySelectorAll<HTMLElement>("[data-latest-filter]"),
 ];
@@ -107,298 +130,372 @@ const addProvider = () =>
 const choose = async (on: PageStandIns, kind: "exclude" | "only") => {
   await on.user.selectOptions(kindSelect(), kind);
 };
+const addButton = () => button("[data-add-filter]");
+const removeButton = (index: number) =>
+  button(`[data-remove-filter='${index}']`);
+const descriptionOf = (control: HTMLElement) => {
+  const id = control.getAttribute("aria-describedby");
+  assert.ok(id);
+  return document.getElementById(id)?.textContent;
+};
+const assertNoSaveCancel = (on: PageStandIns) => {
+  assert.equal(
+    document.querySelector("[data-save-filters], [data-cancel-filters]"),
+    null,
+  );
+  assert.equal(on.screen.queryByRole("button", { name: /save|cancel/i }), null);
+};
+const assertLocked = () => {
+  assert.equal(latestProvider().readOnly, true);
+  assert.equal(switchDisabled("[data-latest-enabled]"), true);
+  assert.equal(removeButton(0).disabled, true);
+  assert.equal(kindSelect().disabled, true);
+  assert.equal(addButton().disabled, true);
+};
+const completed = async (count: number) => {
+  await waitFor(() => assert.equal(writes().length, count));
+  await waitFor(() =>
+    assert.equal(switchDisabled("[data-latest-enabled]"), false),
+  );
+};
 
-it("rejects blank, invalid and duplicate regexes, then adds, trims and saves a valid pattern", async () => {
+it("rejects blank, invalid, duplicate and provider-invalid Adds, then trims and writes one complete list", async () => {
   const on = await opened();
+  assertNoSaveCancel(on);
   await choose(on, "exclude");
-  assert.equal(input(), on.screen.getByLabelText("Model regex (exclusion)"));
-  await on.user.click(button("[data-add-filter]"));
+  assert.equal(writes().length, 0);
+  await on.user.click(addButton());
   await on.screen.findByText("Model regex (exclusion) cannot be blank.");
   assert.equal(writes().length, 0);
-  assert.equal(document.querySelector("[data-filter-index]"), null);
+  assert.equal(filterRows().length, 0);
+  assert.equal(kindSelect().value, "exclude");
 
   await on.user.type(input()!, "[[");
-  await on.user.click(button("[data-add-filter]"));
+  await on.user.click(addButton());
   await on.screen.findByText("Enter a valid JavaScript regular expression.");
   assert.equal(writes().length, 0);
-  assert.equal(document.querySelector("[data-filter-index]"), null);
+  assert.equal(filterRows().length, 0);
 
   await on.user.clear(input()!);
   await on.user.type(input()!, "  ^Mistral Large \\d+$  ");
-  await on.user.click(button("[data-add-filter]"));
-  await on.screen.findByText("Hide matching model IDs or names.");
-  assert.equal(modelRegex(1)?.value, "^Mistral Large \\d+$");
-  assert.equal(input(), null);
-  assert.equal(kindSelect().value, "");
-  await choose(on, "exclude");
-  await on.user.type(input()!, "^Mistral Large \\d+$");
-  await on.user.click(button("[data-add-filter]"));
-  await on.screen.findByText("That filter is already in the list.");
+  await on.user.type(addProvider()!, "[[");
+  await on.user.click(addButton());
+  await on.screen.findByText("Enter a valid provider regular expression.");
   assert.equal(writes().length, 0);
+  assert.equal(input()?.value, "  ^Mistral Large \\d+$  ");
 
-  await on.user.click(button("[data-save-filters]"));
-  await waitFor(() => assert.equal(writes().length, 1));
+  await on.user.clear(addProvider()!);
+  await on.user.type(addProvider()!, "  ^mistral$  ");
+  await on.user.click(addButton());
+  await completed(1);
   assert.deepEqual(saved(), {
     filters: [
       { kind: "latest", enabled: true },
-      { kind: "exclude", enabled: true, pattern: "^Mistral Large \\d+$" },
+      {
+        kind: "exclude",
+        enabled: true,
+        pattern: "^Mistral Large \\d+$",
+        provider: "^mistral$",
+      },
     ],
   });
-  await waitFor(() =>
-    assert.equal(button("[data-save-filters]").disabled, true),
-  );
+  await waitFor(() => {
+    assert.equal(modelRegex(1)?.value, "^Mistral Large \\d+$");
+    assert.equal(input(), null);
+    assert.equal(kindSelect().value, "");
+  });
+
+  await choose(on, "exclude");
+  await on.user.type(input()!, "^Mistral Large \\d+$");
+  await on.user.click(addButton());
+  await on.screen.findByText("That filter is already in the list.");
+  assert.equal(writes().length, 1);
+  assert.equal(input()?.value, "^Mistral Large \\d+$");
+  assert.equal(kindSelect().value, "exclude");
   assert.deepEqual(on.errors, []);
 });
 
-it("saves the latest toggle and removals, and cancel clears the regex draft", async () => {
+it("commits text on blur and keeps invalid existing drafts local until corrected", async () => {
   const on = await opened();
-  await on.user.click(button("[data-latest-enabled]"));
-  await on.user.click(button("[data-save-filters]"));
-  await waitFor(() => assert.equal(writes().length, 1));
-  assert.deepEqual(saved(), { filters: [{ kind: "latest", enabled: false }] });
+  const provider = latestProvider();
+  await on.user.type(provider, "  ^mistral ");
+  assert.equal(writes().length, 0);
+  assert.equal(provider.value, "  ^mistral ");
+  await on.user.type(provider, "vibe$  ");
+  await on.user.tab();
+  await completed(1);
+  assert.deepEqual(saved(), {
+    filters: [{ kind: "latest", enabled: true, provider: "^mistral vibe$" }],
+  });
 
   await choose(on, "exclude");
-  await on.user.type(input()!, "discard me");
-  await on.user.click(button("[data-cancel-filters]"));
-  await waitFor(() => assert.equal(input(), null));
-  assert.equal(kindSelect().value, "");
+  await on.user.type(input()!, "opus");
+  await on.user.click(addButton());
+  await completed(2);
+  const pattern = modelRegex(1)!;
+  await on.user.clear(pattern);
+  await on.user.type(pattern, "[[");
+  await on.user.tab();
+  await on.screen.findByText("Enter a valid JavaScript regular expression.");
+  assert.equal(writes().length, 2);
+  assert.equal(pattern.value, "[");
+  assert.equal(pattern.readOnly, false);
+
+  await on.user.clear(pattern);
+  await on.user.type(pattern, "  opus|sonnet  ");
+  await on.user.tab();
+  await completed(3);
+  assert.deepEqual(saved(), {
+    filters: [
+      { kind: "latest", enabled: true, provider: "^mistral vibe$" },
+      { kind: "exclude", enabled: true, pattern: "opus|sonnet" },
+    ],
+  });
+
+  await on.user.clear(latestProvider());
+  await on.user.type(latestProvider(), "[[");
+  await on.user.tab();
+  await on.screen.findByText("Enter a valid provider regular expression.");
+  assert.equal(writes().length, 3);
+  assert.equal(latestProvider().value, "[");
+  assert.deepEqual(on.errors, []);
+});
+
+it("does not write an unchanged blur or duplicate an Enter commit on blur", async () => {
+  const on = await opened();
+  await on.user.click(latestProvider());
+  await on.user.tab();
+  assert.equal(writes().length, 0);
+
+  await choose(on, "exclude");
+  await on.user.type(input()!, "opus");
+  await on.user.keyboard("{Enter}");
+  await completed(1);
   assert.equal(writes().length, 1);
-  assert.equal(document.querySelector("[data-filter-index]"), null);
+  await on.user.tab();
+  assert.equal(writes().length, 1);
+  assert.deepEqual(saved(), {
+    filters: [
+      { kind: "latest", enabled: true },
+      { kind: "exclude", enabled: true, pattern: "opus" },
+    ],
+  });
+  assert.deepEqual(on.errors, []);
+});
+
+it("commits switch changes and distinct Add and Remove actions immediately", async () => {
+  const on = await opened();
+  await on.user.click(switchControl("[data-latest-enabled]"));
+  await completed(1);
+  assert.deepEqual(saved(), { filters: [{ kind: "latest", enabled: false }] });
 
   await choose(on, "exclude");
   await on.user.type(input()!, "remove me");
-  await on.user.click(button("[data-add-filter]"));
-  await on.user.click(button("[data-save-filters]"));
-  await waitFor(() => assert.equal(writes().length, 2));
-  await on.user.click(button('[data-remove-filter="1"]'));
-  await on.user.click(button("[data-save-filters]"));
-  await waitFor(() => assert.equal(writes().length, 3));
+  await on.user.click(addButton());
+  await completed(2);
+  assert.deepEqual(saved(), {
+    filters: [
+      { kind: "latest", enabled: false },
+      { kind: "exclude", enabled: true, pattern: "remove me" },
+    ],
+  });
+  assert.equal(filterRows().length, 1);
+
+  await on.user.click(removeButton(1));
+  await completed(3);
   assert.deepEqual(saved(), { filters: [{ kind: "latest", enabled: false }] });
+  assert.equal(filterRows().length, 0);
   assert.deepEqual(on.errors, []);
 });
 
-it("renders every latest entry and resolves existing duplicates", async () => {
+it("uses one atomic complete list for blur, change, Add and Remove, including unblurred edits", async () => {
   const on = await opened();
-  stored!.set([
-    { kind: "latest", enabled: true, provider: "^mistral$" },
-    { kind: "latest", enabled: false, provider: "^anthropic$" },
-  ]);
-  await waitFor(() => assert.equal(latestRows().length, 2));
-  for (const row of latestRows()) {
-    assert.ok(row.querySelector("[data-latest-enabled]"));
-    assert.ok(row.querySelector("[data-latest-provider]"));
-    assert.ok(row.querySelector("[data-remove-filter]"));
-  }
-
-  const secondProvider = within(latestRows()[1]!).getByLabelText(
-    "Provider regex (optional)",
-  ) as HTMLInputElement;
-  await on.user.clear(secondProvider);
-  await on.user.type(secondProvider, "^other$");
-  assert.equal(
-    within(latestRows()[1]!).getByLabelText("Provider regex (optional)"),
-    secondProvider,
-  );
-  const secondEnabled = latestRows()[1]!.querySelector<HTMLButtonElement>(
-    "[data-latest-enabled]",
-  )!;
-  await on.user.click(secondEnabled);
-  await on.user.click(button('[data-remove-filter="0"]'));
-  await waitFor(() => assert.equal(latestRows().length, 1));
-  await on.user.click(button("[data-save-filters]"));
-  await waitFor(() => assert.equal(writes().length, 1));
+  await on.user.type(latestProvider(), "  ^mistral$  ");
+  await on.user.tab();
+  await completed(1);
   assert.deepEqual(saved(), {
-    filters: [{ kind: "latest", enabled: true, provider: "^other$" }],
+    filters: [{ kind: "latest", enabled: true, provider: "^mistral$" }],
+  });
+
+  await on.user.clear(latestProvider());
+  await on.user.type(latestProvider(), "^other$");
+  await on.user.click(switchControl("[data-latest-enabled]"));
+  await completed(2);
+  assert.deepEqual(saved(), {
+    filters: [{ kind: "latest", enabled: false, provider: "^other$" }],
+  });
+
+  await choose(on, "exclude");
+  await on.user.type(input()!, " opus ");
+  await on.user.type(addProvider()!, " ^anthropic$ ");
+  await on.user.clear(latestProvider());
+  await on.user.type(latestProvider(), "^third$");
+  await on.user.click(addButton());
+  await completed(3);
+  assert.deepEqual(saved(), {
+    filters: [
+      { kind: "latest", enabled: false, provider: "^third$" },
+      {
+        kind: "exclude",
+        enabled: true,
+        pattern: "opus",
+        provider: "^anthropic$",
+      },
+    ],
+  });
+
+  await on.user.clear(latestProvider());
+  await on.user.type(latestProvider(), "^fourth$");
+  await on.user.click(removeButton(1));
+  await completed(4);
+  assert.deepEqual(saved(), {
+    filters: [{ kind: "latest", enabled: false, provider: "^fourth$" }],
+  });
+  assert.equal(filterRows().length, 0);
+  assert.deepEqual(on.errors, []);
+});
+
+it("blocks an Add when another part of the complete draft is invalid", async () => {
+  const on = await opened();
+  await choose(on, "exclude");
+  await on.user.type(input()!, "opus");
+  await on.user.clear(latestProvider());
+  await on.user.type(latestProvider(), "[[");
+  await on.user.click(addButton());
+  await on.screen.findByText("Enter a valid provider regular expression.");
+  assert.equal(writes().length, 0);
+  assert.equal(filterRows().length, 0);
+  assert.equal(input()?.value, "opus");
+
+  await on.user.clear(latestProvider());
+  await on.user.type(latestProvider(), "^mistral$");
+  await on.user.click(addButton());
+  await completed(1);
+  assert.deepEqual(saved(), {
+    filters: [
+      { kind: "latest", enabled: true, provider: "^mistral$" },
+      { kind: "exclude", enabled: true, pattern: "opus" },
+    ],
   });
   assert.deepEqual(on.errors, []);
 });
 
-it("rejects duplicate latest entries on save without hiding them", async () => {
+it("rejects duplicate latest entries on blur and discrete changes without hiding them", async () => {
   const on = await opened();
   stored!.set([
     { kind: "latest", enabled: true },
     { kind: "latest", enabled: false },
   ]);
   await waitFor(() => assert.equal(latestRows().length, 2));
-  const firstProvider = document.querySelector<HTMLInputElement>(
-    "[data-latest-provider]",
-  )!;
-  await on.user.type(firstProvider, "^mistral$");
-  await on.user.click(button("[data-save-filters]"));
+  await on.user.type(latestProvider(), "^mistral$");
+  await on.user.tab();
   await on.screen.findByText("That filter is already in the list.");
+  assert.equal(writes().length, 0);
+  assert.equal(latestRows().length, 2);
+
+  const secondEnabled = latestRows()[1]!.querySelector<HTMLElement>(
+    "[data-latest-enabled]",
+  )!;
+  await on.user.click(secondEnabled);
   assert.equal(writes().length, 0);
   assert.equal(latestRows().length, 2);
   assert.deepEqual(on.errors, []);
 });
 
-it("labels and saves provider-scoped latest and only filters and rejects invalid provider regexes", async () => {
+it("enforces the 100-entry limit in logic as well as the Add button state", async () => {
   const on = await opened();
-  const latestProvider = document.querySelector<HTMLInputElement>(
-    "[data-latest-provider]",
-  )!;
-  assert.equal(
-    latestProvider,
-    on.screen.getByLabelText("Provider regex (optional)"),
+  stored!.set(
+    Array.from({ length: 100 }, (_, index) => ({
+      kind: "exclude" as const,
+      enabled: true,
+      pattern: `^model-${index}$`,
+    })),
   );
-  await on.user.type(latestProvider, "^(?!llama\\.cpp$).*");
-  await choose(on, "only");
-  const onlyInput =
-    document.querySelector<HTMLInputElement>("[data-only-input]")!;
-  await on.user.type(onlyInput, "fable|opus");
-  await on.user.type(addProvider()!, "^anthropic$");
-  await on.user.click(button("[data-add-filter]"));
-  const onlyEntry = document.querySelector<HTMLElement>(
-    '[data-filter-index="1"]',
-  )!;
-  const pattern = within(onlyEntry).getByLabelText(
-    "Model regex",
-  ) as HTMLInputElement;
-  assert.equal(pattern.value, "fable|opus");
-  assert.equal(pattern.readOnly, false);
-  assert.equal(kindSelect().value, "");
-
-  await on.user.clear(pattern);
-  await on.user.type(pattern, "[[");
-  await on.user.click(button("[data-save-filters]"));
-  await on.screen.findByText("Enter a valid JavaScript regular expression.");
+  await waitFor(() => assert.equal(filterRows().length, 100));
+  await choose(on, "exclude");
+  await on.user.type(input()!, "^new$");
+  assert.equal(addButton().disabled, true);
+  fireEvent.submit(document.querySelector("[data-add-filter-form]")!);
+  await on.screen.findByText("The filter list cannot exceed 100 entries.");
   assert.equal(writes().length, 0);
-
-  await on.user.clear(pattern);
-  await on.user.type(pattern, "fable|opus|sonnet");
-  assert.equal(modelRegex(1), pattern);
-  assert.equal(pattern.value, "fable|opus|sonnet");
-  await on.user.click(button("[data-save-filters]"));
-  await waitFor(() => assert.equal(writes().length, 1));
-  assert.deepEqual(saved(), {
-    filters: [
-      { kind: "latest", enabled: true, provider: "^(?!llama\\.cpp$).*" },
-      {
-        kind: "only",
-        enabled: true,
-        provider: "^anthropic$",
-        pattern: "fable|opus|sonnet",
-      },
-    ],
-  });
-
-  await on.user.clear(latestProvider);
-  await on.user.type(latestProvider, "[[");
-  await on.user.click(button("[data-save-filters]"));
-  await on.screen.findByText("Enter a valid provider regular expression.");
-  assert.equal(writes().length, 1);
+  assert.equal(filterRows().length, 100);
   assert.deepEqual(on.errors, []);
 });
 
-it("preserves raw provider text while editing and trims it on save", async () => {
+it("does not append an Add draft on type selection or text blur", async () => {
   const on = await opened();
-  const latestProvider = document.querySelector<HTMLInputElement>(
-    "[data-latest-provider]",
-  )!;
-  await on.user.type(latestProvider, "  ^mistral ");
-  assert.equal(latestProvider.value, "  ^mistral ");
-  await on.user.type(latestProvider, "vibe$  ");
-  assert.equal(latestProvider.value, "  ^mistral vibe$  ");
-
   await choose(on, "exclude");
   await on.user.type(input()!, "opus");
-  await on.user.click(button("[data-add-filter]"));
-  await on.screen.findByText("Hide matching model IDs or names.");
-  const rowProvider = document.querySelector<HTMLInputElement>(
-    '[data-provider-index="1"]',
-  )!;
-  await on.user.type(rowProvider, "^anthropic claude$");
-  assert.equal(rowProvider.value, "^anthropic claude$");
-
-  await on.user.click(button("[data-save-filters]"));
-  await waitFor(() => assert.equal(writes().length, 1));
-  assert.deepEqual(saved(), {
-    filters: [
-      { kind: "latest", enabled: true, provider: "^mistral vibe$" },
-      {
-        kind: "exclude",
-        enabled: true,
-        pattern: "opus",
-        provider: "^anthropic claude$",
-      },
-    ],
-  });
+  await on.user.tab();
+  assert.equal(writes().length, 0);
+  assert.equal(filterRows().length, 0);
+  assert.equal(input()?.value, "opus");
+  await on.user.click(addButton());
+  await completed(1);
+  assert.equal(filterRows().length, 1);
   assert.deepEqual(on.errors, []);
 });
 
 it("follows an outside shared Settings update while the draft is clean", async () => {
   const on = await opened();
   stored!.set([{ kind: "exclude", enabled: true, pattern: "^Outside \\d+$" }]);
-  await on.screen.findByText("Hide matching model IDs or names.");
   await waitFor(() => assert.equal(modelRegex(0)?.value, "^Outside \\d+$"));
   assert.equal(input(), null);
   assert.equal(writes().length, 0);
   assert.deepEqual(on.errors, []);
 });
 
-it("shows fields for the chosen type and resets the add form after submit", async () => {
+it("keeps a dirty draft isolated from outside updates and writes that whole draft", async () => {
   const on = await opened();
-  assert.equal(kindSelect().value, "");
-  assert.deepEqual(
-    [...kindSelect().options].map((option) => option.value),
-    ["", "exclude", "only"],
-  );
-  assert.equal(
-    document.querySelector("[data-add-filter-title]")?.tagName,
-    "H3",
-  );
-  assert.equal(input(), null);
-  assert.equal(document.querySelector("[data-only-input]"), null);
-  assert.equal(addProvider(), null);
-  assert.equal(button("[data-add-filter]").disabled, true);
-
-  await choose(on, "exclude");
-  assert.ok(input());
-  assert.ok(addProvider());
-  assert.equal(button("[data-add-filter]").disabled, false);
-  await on.user.type(addProvider()!, "[[");
-  await on.user.click(button("[data-add-filter]"));
-  await on.screen.findByText("Enter a valid provider regular expression.");
-  assert.equal(document.querySelector("[data-filter-index]"), null);
-
-  await on.user.clear(addProvider()!);
-  await on.user.type(addProvider()!, "^mistral$");
-  await on.user.type(input()!, "opus");
-  await on.user.click(button("[data-add-filter]"));
-  await on.screen.findByText("Hide matching model IDs or names.");
-  assert.equal(kindSelect().value, "");
-  assert.equal(input(), null);
-  assert.equal(addProvider(), null);
-  assert.equal(document.querySelectorAll("[data-filter-index]").length, 1);
+  await on.user.type(latestProvider(), "^local$");
+  stored!.set([{ kind: "exclude", enabled: true, pattern: "^outside$" }]);
+  await on.user.tab();
+  await completed(1);
+  assert.deepEqual(saved(), {
+    filters: [{ kind: "latest", enabled: true, provider: "^local$" }],
+  });
   assert.deepEqual(on.errors, []);
 });
 
-it("names filter types and places rules only between complete filters", async () => {
+it("groups each filter and Add with accessible legends and links every text description", async () => {
   const on = await opened();
   await choose(on, "only");
-  await on.user.type(
-    document.querySelector<HTMLInputElement>("[data-only-input]")!,
-    "opus",
-  );
-  await on.user.click(button("[data-add-filter]"));
-  await on.screen.findByText("Show only matching model IDs or names.");
-  assert.equal(kindSelect().value, "");
+  await on.user.type(onlyInput()!, "opus");
+  await on.user.click(addButton());
+  await completed(1);
   await choose(on, "exclude");
   await on.user.type(input()!, "healthcare");
-  await on.user.click(button("[data-add-filter]"));
-  await on.screen.findByText("Hide matching model IDs or names.");
-  assert.equal(kindSelect().value, "");
+  await on.user.click(addButton());
+  await completed(2);
 
   const latest = document.querySelector<HTMLElement>("[data-latest-filter]")!;
+  const latestGroup = on.screen.getByRole("group", {
+    name: "Latest versions only",
+  });
+  assert.equal(latestGroup, latest);
+  assert.equal(latestGroup.tagName, "FIELDSET");
+  const latestLegend = latestGroup.getAttribute("aria-labelledby");
+  assert.ok(latestLegend);
+  assert.equal(
+    document.getElementById(latestLegend)?.textContent,
+    "Latest versions only",
+  );
   assert.equal(within(latest).getByText("Latest versions only").tagName, "H3");
   assert.equal(latest.querySelector("ul, hr, [role='separator']"), null);
+  assert.equal(
+    descriptionOf(latestProvider()),
+    "Matches provider account or type name, case-insensitively. Blank means all providers.",
+  );
 
-  const entries = [
-    ...document.querySelectorAll<HTMLElement>("[data-filter-index]"),
-  ];
+  const entries = filterRows();
   assert.equal(entries.length, 2);
-  within(entries[0]!).getByText("Only filter");
-  within(entries[1]!).getByText("Exclusion filter");
-  for (const entry of entries) {
+  for (const [index, entry] of entries.entries()) {
+    const name = index === 0 ? "Only filter" : "Exclusion filter";
+    assert.equal(entry.tagName, "FIELDSET");
+    assert.equal(on.screen.getByRole("group", { name }), entry);
+    const legend = entry.getAttribute("aria-labelledby");
+    assert.ok(legend);
+    assert.equal(document.getElementById(legend)?.textContent, name);
     assert.ok(entry.querySelector("[data-filter-header]"));
     assert.equal(
       entry.querySelector("[data-filter-type-heading]")?.tagName,
@@ -406,6 +503,14 @@ it("names filter types and places rules only between complete filters", async ()
     );
     assert.equal(entry.querySelector("ul, hr, [role='separator']"), null);
   }
+  assert.equal(
+    descriptionOf(modelRegex(1)!),
+    "Matches model IDs or names, case-insensitively.",
+  );
+  assert.equal(
+    descriptionOf(providerRegex(1)!),
+    "Matches provider account or type name, case-insensitively. Blank means all providers.",
+  );
 
   const separators = [
     ...document.querySelectorAll<HTMLElement>("[data-filter-separator]"),
@@ -418,6 +523,21 @@ it("names filter types and places rules only between complete filters", async ()
       assert.equal(separator.previousElementSibling, entries[index - 1]);
     }
   }
+
+  const addGroup = on.screen.getByRole("group", { name: "Add filter" });
+  assert.equal(addGroup.tagName, "FIELDSET");
+  const addLegend = addGroup.getAttribute("aria-labelledby");
+  assert.ok(addLegend);
+  assert.equal(document.getElementById(addLegend)?.textContent, "Add filter");
+  assert.equal(
+    document.querySelector("[data-add-filter-title]")?.tagName,
+    "H3",
+  );
+  assert.equal(
+    descriptionOf(kindSelect()),
+    "Choose an exclusion or only rule to append.",
+  );
+  assertNoSaveCancel(on);
   assert.deepEqual(on.errors, []);
 });
 
@@ -430,7 +550,8 @@ it("is inert and writes nothing when Edit is not granted", async () => {
     document.querySelector("[data-model-filters]")?.hasAttribute("inert"),
     true,
   );
-  assert.equal(button("[data-save-filters]").disabled, true);
+  assertLocked();
+  assertNoSaveCancel(on);
   assert.equal(writes().length, 0);
   assert.deepEqual(on.errors, []);
 });
@@ -446,6 +567,8 @@ it("is inert for a read-only ThingPart embedding", async () => {
     document.querySelector("[data-model-filters]")?.hasAttribute("inert"),
     true,
   );
+  assertLocked();
+  assertNoSaveCancel(on);
   assert.equal(writes().length, 0);
   assert.deepEqual(on.errors, []);
 });
@@ -464,7 +587,159 @@ it("is inert for a config-kept Settings row even with Edit granted", async () =>
     document.querySelector("[data-model-filters]")?.hasAttribute("inert"),
     true,
   );
-  assert.equal(button("[data-save-filters]").disabled, true);
+  assertLocked();
+  assertNoSaveCancel(on);
   assert.equal(writes().length, 0);
+  assert.deepEqual(on.errors, []);
+});
+
+it("locks controls during pending writes, blocks late edits and clears the unchanged sent draft", async () => {
+  const gate = Promise.withResolvers<null>();
+  const on = await opened(
+    embedded,
+    ["read", "edit"],
+    null,
+    async (next, value) => {
+      await gate.promise;
+      value.set(next.filters);
+      return next;
+    },
+  );
+  await on.user.type(latestProvider(), "^first$");
+  await on.user.tab();
+  await waitFor(() => assert.equal(writes().length, 1));
+  await waitFor(() => assert.equal(latestProvider().readOnly, true));
+  assertLocked();
+
+  await on.user.type(latestProvider(), "^second$");
+  await on.user.click(switchControl("[data-latest-enabled]"));
+  await on.user.tab();
+  assert.equal(writes().length, 1);
+  assert.equal(latestProvider().value, "^first$");
+
+  gate.resolve(null);
+  await waitFor(() => assert.equal(latestProvider().readOnly, false));
+  assert.equal(writes().length, 1);
+  assert.equal(latestProvider().value, "^first$");
+  assert.deepEqual(saved(), {
+    filters: [{ kind: "latest", enabled: true, provider: "^first$" }],
+  });
+  assert.deepEqual(on.errors, []);
+});
+
+it("keeps a failed text draft for retry", async () => {
+  let fail = true;
+  const on = await opened(
+    embedded,
+    ["read", "edit"],
+    null,
+    async (next, value) => {
+      if (fail) {
+        fail = false;
+        throw new Error("refused");
+      }
+      value.set(next.filters);
+      return next;
+    },
+  );
+  await on.user.type(latestProvider(), "^retry$");
+  await on.user.tab();
+  await on.screen.findByText("refused");
+  await waitFor(() => assert.equal(latestProvider().readOnly, false));
+  assert.equal(latestProvider().value, "^retry$");
+  assert.equal(writes().length, 1);
+
+  await on.user.click(latestProvider());
+  await on.user.tab();
+  await completed(2);
+  assert.deepEqual(saved(), {
+    filters: [{ kind: "latest", enabled: true, provider: "^retry$" }],
+  });
+  assert.deepEqual(on.errors, []);
+});
+
+it("does not optimistically Add or reset the Add form on failure, and retries the complete list", async () => {
+  const gate = Promise.withResolvers<null>();
+  let first = true;
+  const on = await opened(
+    embedded,
+    ["read", "edit"],
+    null,
+    async (next, value) => {
+      if (first) {
+        first = false;
+        await gate.promise;
+        throw new Error("refused");
+      }
+      value.set(next.filters);
+      return next;
+    },
+  );
+  await choose(on, "exclude");
+  await on.user.type(input()!, "opus");
+  await on.user.click(addButton());
+  await waitFor(() => assert.equal(writes().length, 1));
+  await waitFor(() => assert.equal(input()?.readOnly, true));
+  assert.equal(filterRows().length, 0);
+  assert.equal(input()?.value, "opus");
+  assert.equal(kindSelect().disabled, true);
+  assert.equal(addButton().disabled, true);
+
+  gate.resolve(null);
+  await on.screen.findByText("refused");
+  await waitFor(() => assert.equal(input()?.readOnly, false));
+  assert.equal(filterRows().length, 0);
+  assert.equal(input()?.value, "opus");
+  assert.equal(kindSelect().value, "exclude");
+
+  await on.user.click(addButton());
+  await completed(2);
+  await waitFor(() => assert.equal(filterRows().length, 1));
+  assert.equal(input(), null);
+  assert.equal(kindSelect().value, "");
+  assert.deepEqual(saved(), {
+    filters: [
+      { kind: "latest", enabled: true },
+      { kind: "exclude", enabled: true, pattern: "opus" },
+    ],
+  });
+  assert.deepEqual(on.errors, []);
+});
+
+it("does not optimistically Remove on failure and retains the row for retry", async () => {
+  const gate = Promise.withResolvers<null>();
+  let first = true;
+  const on = await opened(
+    embedded,
+    ["read", "edit"],
+    null,
+    async (next, value) => {
+      if (first) {
+        first = false;
+        await gate.promise;
+        throw new Error("refused");
+      }
+      value.set(next.filters);
+      return next;
+    },
+  );
+  stored!.set([
+    { kind: "latest", enabled: true },
+    { kind: "exclude", enabled: true, pattern: "opus" },
+  ]);
+  await waitFor(() => assert.equal(filterRows().length, 1));
+  await on.user.click(removeButton(1));
+  await waitFor(() => assert.equal(writes().length, 1));
+  await waitFor(() => assert.equal(removeButton(1).disabled, true));
+  assert.equal(filterRows().length, 1);
+
+  gate.resolve(null);
+  await on.screen.findByText("refused");
+  await waitFor(() => assert.equal(removeButton(1).disabled, false));
+  assert.equal(filterRows().length, 1);
+  await on.user.click(removeButton(1));
+  await completed(2);
+  await waitFor(() => assert.equal(filterRows().length, 0));
+  assert.deepEqual(saved(), { filters: [{ kind: "latest", enabled: true }] });
   assert.deepEqual(on.errors, []);
 });
