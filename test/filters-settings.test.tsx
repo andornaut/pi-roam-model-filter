@@ -158,6 +158,16 @@ const assertEnableAndRemove = (
   assert.ok(label);
   assert.equal(label.textContent, "Enabled");
   assert.equal(within(row).getByRole("switch", { name: "Enabled" }), enable);
+  const descriptionId = enable.getAttribute("aria-describedby");
+  assert.ok(descriptionId);
+  const description = document.getElementById(descriptionId);
+  assert.ok(description);
+  assert.equal(
+    description.textContent,
+    "Disabled entries stay in the list but are not applied.",
+  );
+  assert.equal(enableRow.nextElementSibling, description);
+  assert.equal(enableField.lastElementChild, description);
   if (removeIndex === undefined) {
     assert.equal(row.querySelector("[data-remove-filter]"), null);
     assert.equal(enableField.parentElement?.lastElementChild, enableField);

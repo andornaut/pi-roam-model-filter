@@ -184,12 +184,14 @@ function EnableSwitch({
   const { t } = useMessages(messages);
   const id = useId();
   const labelId = `${id}-label`;
+  const descriptionId = `${id}-description`;
   return (
     <Field.Root>
       <Stack direction="row" gap="small" align="center" data-filter-enable="">
         <Switch.Root
           id={id}
           aria-labelledby={labelId}
+          aria-describedby={descriptionId}
           checked={checked}
           data-commit-immediately=""
           disabled={disabled}
@@ -202,6 +204,9 @@ function EnableSwitch({
           {t("enabledLabel")}
         </Field.Label>
       </Stack>
+      <Field.Description id={descriptionId}>
+        {t("enabledHelp")}
+      </Field.Description>
     </Field.Root>
   );
 }

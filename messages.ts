@@ -24,6 +24,7 @@ export const messages = modelFilterPlugin.messages({
     ].join(" "),
     filtersTitle: "Filters",
     enabledLabel: "Enabled",
+    enabledHelp: "Disabled entries stay in the list but are not applied.",
     latestLabel: "Latest versions only",
     latestDescription: "Hide superseded model versions.",
     latestProviderLabel: "Provider regex (optional)",
