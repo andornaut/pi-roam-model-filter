@@ -457,7 +457,7 @@ it("keeps a dirty draft isolated from outside updates and writes that whole draf
   assert.deepEqual(on.errors, []);
 });
 
-it("groups Filters, filter entries and Add with accessible legends and descriptions", async () => {
+it("groups Filters, filter entries and Add filters with accessible legends and descriptions", async () => {
   const on = await opened();
   await choose(on, "only");
   await on.user.type(onlyInput()!, "opus");
@@ -475,7 +475,12 @@ it("groups Filters, filter entries and Add with accessible legends and descripti
   const filtersLegend = filtersGroup.getAttribute("aria-labelledby");
   assert.ok(filtersLegend);
   assert.equal(document.getElementById(filtersLegend)?.textContent, "Filters");
-  assert.equal(document.querySelector("[data-filters-title]")?.tagName, "H3");
+  const filtersHeading = document.querySelector("[data-filters-title]");
+  assert.ok(filtersHeading);
+  assert.equal(filtersHeading.tagName, "H3");
+  const filtersIcon = document.querySelector("[data-filters-title-icon]");
+  assert.ok(filtersIcon);
+  assert.equal(filtersIcon.getAttribute("aria-hidden"), "true");
   assert.equal(filtersGroup.contains(latest), true);
   const latestGroup = on.screen.getByRole("group", {
     name: "Latest versions only",
@@ -488,7 +493,9 @@ it("groups Filters, filter entries and Add with accessible legends and descripti
     document.getElementById(latestLegend)?.textContent,
     "Latest versions only",
   );
-  assert.equal(within(latest).getByText("Latest versions only").tagName, "H4");
+  const latestHeading = within(latest).getByText("Latest versions only");
+  assert.equal(latestHeading.tagName, "H4");
+  assert.notEqual(latestHeading.className, filtersHeading.className);
   assert.equal(latest.querySelector("ul, hr, [role='separator']"), null);
   assert.equal(
     descriptionOf(latestProvider()),
@@ -533,7 +540,7 @@ it("groups Filters, filter entries and Add with accessible legends and descripti
     }
   }
 
-  const addGroup = on.screen.getByRole("group", { name: "Add filter" });
+  const addGroup = on.screen.getByRole("group", { name: "Add filters" });
   assert.equal(addGroup.tagName, "FIELDSET");
   const addSeparator = document.querySelector<HTMLElement>(
     "[data-add-filter-separator]",
@@ -542,14 +549,22 @@ it("groups Filters, filter entries and Add with accessible legends and descripti
   assert.equal(addSeparator.nextElementSibling, addGroup);
   const addLegend = addGroup.getAttribute("aria-labelledby");
   assert.ok(addLegend);
-  assert.equal(document.getElementById(addLegend)?.textContent, "Add filter");
-  assert.equal(
-    document.querySelector("[data-add-filter-title]")?.tagName,
-    "H3",
+  assert.equal(document.getElementById(addLegend)?.textContent, "Add filters");
+  const addHeading = document.querySelector("[data-add-filter-title]");
+  assert.ok(addHeading);
+  assert.equal(addHeading.tagName, "H3");
+  assert.equal(addHeading.className, filtersHeading.className);
+  const addIcon = document.querySelector("[data-add-filters-title-icon]");
+  assert.ok(addIcon);
+  assert.equal(addIcon.getAttribute("aria-hidden"), "true");
+  assert.ok(
+    within(addGroup).getByText(
+      "Append an exclusion or only rule to the list above.",
+    ),
   );
   assert.equal(
     descriptionOf(kindSelect()),
-    "Choose an exclusion or only rule to append.",
+    "Choose the kind of rule to create.",
   );
   assertNoSaveCancel(on);
   assert.deepEqual(on.errors, []);

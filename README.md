@@ -38,13 +38,13 @@ This is a Pi Roam plugin. `pi install` does not load it into the `pi` CLI.
 Open **Pi → Settings → Model filters**. The [Plugin settings](https://github.com/andornaut/pi-roam-plugin-settings) app can reuse the same registered form through public `ThingPart`. Every surface edits the same installation-wide list:
 
 - **Latest versions only** turns latest-family filtering on or off and commits its switch on change. Its optional **provider regex** limits where it applies and commits on blur.
-- **Add filter** chooses **Exclusion filter** or **Only filter**. The selected type reveals its fields, including an optional **provider regex**. Type selection and text blur flush the current saved-filter draft without appending. **Add filter** validates and appends immediately, then resets the add form only after a successful write.
+- **Add filters** chooses **Exclusion filter** or **Only filter**. The selected type reveals its fields, including an optional **provider regex**. Type selection and text blur flush the current saved-filter draft without appending. **Add filter** validates and appends immediately, then resets the add form only after a successful write.
 - Every entry has an enable switch that commits on change, an optional, separately labeled **provider regex**, and, for exclusion and only entries, a separately labeled **model regex**. Text fields commit on blur. **Remove filter** commits immediately as a distinct action.
 - Every commit trims and validates the complete candidate, including other clean local edits, and atomically replaces the complete list. Any invalid part blocks the write and leaves the draft available for retry. The list is limited to 100 entries in both logic and the Add button state.
 
 While a write is pending, text inputs are read-only and switches, the type selector, Add and Remove are disabled. Success clears only the unchanged sent draft. Failure keeps a retryable draft, and neither Add nor Remove is applied optimistically. There are no **Save** or **Cancel** buttons.
 
-The **Filters** section groups the existing filters, whose headers sit one heading level below it. **Add filter** is a sibling section separated by a horizontal rule. Horizontal rules also appear between complete filters, never between a filter's fields. Major sections have generous spacing, and the add form shows only the selected type's fields.
+The **Filters** section groups the existing filters, whose smaller headers sit one heading level below it. **Add filters** is a sibling section with its own description and a horizontal rule before it. The section headers use list and add icons respectively. Horizontal rules also appear between complete filters, never between a filter's fields. Major sections have generous spacing, and the add form shows only the selected type's fields.
 
 Model patterns are case-insensitive JavaScript regexes tested against both the model id and display name. Blank, invalid and duplicate patterns are rejected in the form. An invalid pattern already in stored data is skipped without breaking other filters or hiding every model.
 

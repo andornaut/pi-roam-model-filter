@@ -39,9 +39,11 @@ export const messages = modelFilterPlugin.messages({
     providerDescription:
       "Matches provider account or type name, case-insensitively. Blank means all providers.",
     providerPlaceholder: "^mistral$",
-    addFilterTitle: "Add filter",
+    addFiltersTitle: "Add filters",
+    addFiltersDescription:
+      "Append an exclusion or only rule to the list above.",
     addFilterTypeLabel: "Filter type",
-    addFilterTypeDescription: "Choose an exclusion or only rule to append.",
+    addFilterTypeDescription: "Choose the kind of rule to create.",
     addFilterTypePlaceholder: "Choose filter type",
     addFilter: "Add filter",
     removeFilter: "Remove filter",

@@ -20,6 +20,7 @@ import {
   type ThingSettingsProps,
   useAction,
   useMessages,
+  ViewAgendaIcon,
 } from "@earendil-works/pi-roam/v1/web";
 import { Fragment, useId, useRef, useState } from "react";
 
@@ -166,7 +167,7 @@ function FilterHeader({
     <Stack direction="row" gap="auto" align="center" data-filter-header="">
       <Stack gap="xxSmall" style={{ minWidth: 0, flex: 1 }}>
         <Fieldset.Legend id={labelId}>
-          <Heading level={4} size={5} data-filter-type-heading="">
+          <Heading level={4} size={6} data-filter-type-heading="">
             {label}
           </Heading>
         </Fieldset.Legend>
@@ -408,9 +409,12 @@ export function ModelFilterForm({
       <Fieldset.Root data-filters-section="">
         <Stack gap="large" align="stretch">
           <Fieldset.Legend>
-            <Heading level={3} size={5} data-filters-title="">
-              {t("filtersTitle")}
-            </Heading>
+            <Stack direction="row" gap="xSmall" align="center">
+              <ViewAgendaIcon data-filters-title-icon="" />
+              <Heading level={3} size={5} data-filters-title="">
+                {t("filtersTitle")}
+              </Heading>
+            </Stack>
           </Fieldset.Legend>
           <Fieldset.Root data-latest-filter="">
             <Stack gap="small" align="stretch">
@@ -523,10 +527,14 @@ export function ModelFilterForm({
       <Fieldset.Root data-add-filter-section="">
         <Stack gap="medium" align="stretch">
           <Fieldset.Legend>
-            <Heading level={3} size={5} data-add-filter-title="">
-              {t("addFilterTitle")}
-            </Heading>
+            <Stack direction="row" gap="xSmall" align="center">
+              <AddIcon data-add-filters-title-icon="" />
+              <Heading level={3} size={5} data-add-filter-title="">
+                {t("addFiltersTitle")}
+              </Heading>
+            </Stack>
           </Fieldset.Legend>
+          <RowNote>{t("addFiltersDescription")}</RowNote>
           <form
             data-add-filter-form=""
             onSubmit={(event) => {
