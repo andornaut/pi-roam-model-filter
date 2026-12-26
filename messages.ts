@@ -57,6 +57,9 @@ export const messages = modelFilterPlugin.messages({
     matchShowAll: (count: number) =>
       `Show all ${count} ${count === 1 ? "model" : "models"}`,
     matchShowFewer: "Show fewer",
+    matchApplied: "Applied",
+    matchNotApplied: "Not applied",
+    matchStateCount: (label: string, count: number) => `${label} (${count})`,
     matchProviderAccount: (name: string) => `Account: ${name}`,
     previewExcludeHelp:
       "If this entry is enabled, matching in-scope models would be hidden by this exclusion filter.",

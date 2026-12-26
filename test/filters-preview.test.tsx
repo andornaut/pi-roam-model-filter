@@ -116,6 +116,9 @@ const longCatalog = () =>
         modelInfo(`model-${index}`, `Model ${index}`),
       ),
     ),
+    providerRow("provider-z", "Personal Z", "Zeta", [
+      modelInfo("model-z", "Zulu"),
+    ]),
   ]);
 
 const writes = (on: PageStandIns) =>
@@ -148,12 +151,26 @@ const previewDetails = (index: number) =>
 const previewItems = (index: number) => [
   ...preview(index).querySelectorAll<HTMLElement>("[data-match-model]"),
 ];
+const previewContainer = (index: number) =>
+  preview(index).querySelector<HTMLElement>("[data-match-list]");
+const providerGroups = (index: number) => [
+  ...preview(index).querySelectorAll<HTMLElement>(
+    "[data-match-provider-group]",
+  ),
+];
+const stateGroups = (root: HTMLElement) => [
+  ...root.querySelectorAll<HTMLElement>("[data-match-state-group]"),
+];
+const stateHeaders = (index: number) => [
+  ...preview(index).querySelectorAll<HTMLElement>("[data-match-state-header]"),
+];
 const showAllButton = (index: number) =>
   preview(index).querySelector<HTMLButtonElement>("[data-show-all-matches]")!;
-const modelIds = (index: number) =>
-  previewItems(index)
-    .map((item) => item.getAttribute("data-match-model"))
-    .sort();
+const rowModelIds = (root: HTMLElement) =>
+  [...root.querySelectorAll<HTMLElement>("[data-match-model]")].map((item) =>
+    item.getAttribute("data-match-model"),
+  );
+const modelIds = (index: number) => rowModelIds(preview(index));
 
 async function expandPreview(on: PageStandIns, index: number) {
   const details = previewDetails(index);
@@ -211,6 +228,156 @@ it("shows live singular and plural counts while collapsed in native details", as
     "If this entry is enabled, matching in-scope models would be hidden by this exclusion filter.",
   );
   assert.match(preview(1).textContent ?? "", /Account: Mistral Personal/);
+  assert.equal(writes(on).length, 0);
+  assert.deepEqual(on.errors, []);
+});
+
+it("groups previews by provider ID and state with sorted labelled headers", async () => {
+  const on = await opened(
+    [
+      { kind: "exclude", enabled: true, pattern: "model|friendly|other" },
+      { kind: "exclude", enabled: false, pattern: "model|friendly|other" },
+    ],
+    readyCatalog([
+      providerRow("provider-z", "Shared", "zeta", [
+        modelInfo("z-model", "Zulu"),
+        modelInfo("z-friendly", "Friendly Name"),
+      ]),
+      providerRow("provider-a", "Shared", "Alpha", [
+        modelInfo("a-model", "alpha"),
+        modelInfo("a-friendly", "Friendly Name"),
+      ]),
+      providerRow("provider-b", "Alpha", "Alpha", [
+        modelInfo("b-model", "beta"),
+        modelInfo("b-other", "Alpha"),
+      ]),
+      providerRow("provider-c", "Shared", "Alpha", [
+        modelInfo("c-model", "Charlie"),
+      ]),
+    ]),
+  );
+  await waitFor(() => {
+    assert.equal(previewSummary(0)?.textContent, "7 matches");
+    assert.equal(
+      previewSummary(1)?.textContent,
+      "Disabled, would match 7 models",
+    );
+  });
+
+  await expandPreview(on, 0);
+  const container = previewContainer(0);
+  assert.ok(container);
+  assert.ok(container.id);
+  assert.equal(container.tagName, "FIELDSET");
+  assert.equal(container.getAttribute("aria-label"), "Matching models");
+  assert.equal(previewSummary(0)?.getAttribute("aria-controls"), container.id);
+  const groups = providerGroups(0);
+  assert.deepEqual(
+    groups.map((group) => group.getAttribute("data-match-provider-group")),
+    ["provider-b", "provider-a", "provider-c", "provider-z"],
+  );
+  assert.deepEqual(
+    groups.map(
+      (group) =>
+        group.querySelector("[data-match-provider-header]")?.textContent,
+    ),
+    [
+      "Alpha",
+      "Alpha (Account: Shared)",
+      "Alpha (Account: Shared)",
+      "zeta (Account: Shared)",
+    ],
+  );
+  assert.equal(
+    new Set(groups.map((group) => group.dataset.matchProviderGroup)).size,
+    4,
+  );
+  assert.deepEqual(
+    groups.map((group) => rowModelIds(group)),
+    [
+      ["b-other", "b-model"],
+      ["a-model", "a-friendly"],
+      ["c-model"],
+      ["z-friendly", "z-model"],
+    ],
+  );
+  for (const group of groups) {
+    const providerLabel = group.getAttribute("aria-labelledby");
+    assert.ok(providerLabel);
+    assert.equal(
+      document.getElementById(providerLabel)?.textContent,
+      group.querySelector("[data-match-provider-header]")?.textContent,
+    );
+    assert.deepEqual(
+      stateGroups(group).map((state) =>
+        state.getAttribute("data-match-state-group"),
+      ),
+      ["applied"],
+    );
+    for (const state of stateGroups(group)) {
+      const stateLabel = state.getAttribute("aria-labelledby");
+      assert.ok(stateLabel);
+      assert.equal(
+        document.getElementById(stateLabel)?.textContent,
+        state.querySelector("[data-match-state-header]")?.textContent,
+      );
+    }
+  }
+  assert.deepEqual(
+    stateHeaders(0).map((header) => header.textContent),
+    ["Applied (2)", "Applied (2)", "Applied (1)", "Applied (2)"],
+  );
+  for (const header of stateHeaders(0)) {
+    assert.equal(header.style.color, "var(--semantic-color-text-positive)");
+    assert.equal(header.style.fontWeight, "700");
+  }
+  for (const item of previewItems(0)) {
+    assert.equal(item.getAttribute("data-match-model-state"), "applied");
+    assert.equal(item.getAttribute("data-match-model-status"), "applied");
+    assert.equal(item.children.length, 2);
+    assert.equal(item.querySelector("[data-match-provider-name]"), null);
+    assert.equal(item.querySelector("[data-match-provider-account]"), null);
+    assert.doesNotMatch(item.textContent ?? "", /Account:|Applied|Not applied/);
+  }
+  const succinct = previewItems(0).find(
+    (item) => item.getAttribute("data-match-model") === "b-other",
+  );
+  assert.equal(succinct?.textContent, "Alpha | b-other");
+  assert.equal(
+    preview(0).querySelector("[data-match-state-group='shadowed']"),
+    null,
+  );
+
+  await expandPreview(on, 1);
+  assert.equal(providerGroups(1).length, 4);
+  for (const group of providerGroups(1)) {
+    assert.deepEqual(
+      stateGroups(group).map((state) =>
+        state.getAttribute("data-match-state-group"),
+      ),
+      ["not-applied"],
+    );
+  }
+  assert.deepEqual(
+    stateHeaders(1).map((header) => header.textContent),
+    [
+      "Not applied (2)",
+      "Not applied (2)",
+      "Not applied (1)",
+      "Not applied (2)",
+    ],
+  );
+  for (const header of stateHeaders(1)) {
+    assert.equal(header.style.color, "var(--semantic-color-text-secondary)");
+    assert.equal(header.style.fontWeight, "700");
+  }
+  for (const item of previewItems(1)) {
+    assert.equal(item.getAttribute("data-match-model-status"), "not-applied");
+  }
+  assert.equal(
+    preview(1).querySelector("[data-match-state-group='shadowed']"),
+    null,
+  );
   assert.equal(writes(on).length, 0);
   assert.deepEqual(on.errors, []);
 });
@@ -332,13 +499,13 @@ it("refreshes on blur immediately, invalidates older timers and keeps the existi
   assert.deepEqual(on.errors, []);
 });
 
-it("caps at ten and opens or expands a dirty draft without configure writes", async () => {
+it("caps sorted groups globally at ten and expands dirty drafts without writes", async () => {
   const on = await opened(
     [{ kind: "exclude", enabled: true, pattern: "^model-" }],
     longCatalog(),
   );
   await waitFor(() =>
-    assert.equal(previewSummary(0)?.textContent, "11 matches"),
+    assert.equal(previewSummary(0)?.textContent, "12 matches"),
   );
   assert.equal(previewDetails(0).open, false);
 
@@ -350,20 +517,41 @@ it("caps at ten and opens or expands a dirty draft without configure writes", as
   await on.user.click(previewSummary(0)!);
   assert.equal(previewDetails(0).open, true);
   assert.equal(previewItems(0).length, 10);
-  assert.equal(showAllButton(0).textContent, "Show all 11 models");
+  assert.equal(providerGroups(0).length, 1);
+  assert.deepEqual(
+    stateHeaders(0).map((header) => header.textContent),
+    ["Applied (11)"],
+  );
+  const container = previewContainer(0);
+  assert.ok(container);
+  assert.ok(container.id);
+  assert.equal(previewSummary(0)?.getAttribute("aria-controls"), container.id);
+  assert.equal(showAllButton(0).getAttribute("aria-controls"), container.id);
+  assert.equal(showAllButton(0).textContent, "Show all 12 models");
   assert.equal(writes(on).length, 0);
 
   await on.user.click(modelRegex(0));
   await on.user.click(showAllButton(0));
-  assert.equal(previewItems(0).length, 11);
+  assert.equal(previewItems(0).length, 12);
+  assert.equal(providerGroups(0).length, 2);
+  assert.deepEqual(
+    stateHeaders(0).map((header) => header.textContent),
+    ["Applied (11)", "Applied (1)"],
+  );
   assert.equal(showAllButton(0).textContent, "Show fewer");
   assert.equal(showAllButton(0).getAttribute("aria-expanded"), "true");
+  assert.equal(showAllButton(0).getAttribute("aria-controls"), container.id);
   assert.equal(writes(on).length, 0);
 
   await on.user.click(modelRegex(0));
   await on.user.click(showAllButton(0));
   assert.equal(previewItems(0).length, 10);
-  assert.equal(showAllButton(0).textContent, "Show all 11 models");
+  assert.equal(providerGroups(0).length, 1);
+  assert.deepEqual(
+    stateHeaders(0).map((header) => header.textContent),
+    ["Applied (11)"],
+  );
+  assert.equal(showAllButton(0).textContent, "Show all 12 models");
   assert.equal(showAllButton(0).getAttribute("aria-expanded"), "false");
   assert.equal(writes(on).length, 0);
   assert.deepEqual(on.errors, []);
@@ -483,7 +671,7 @@ it("keeps counts read-only and expansion controls inert", async () => {
     <ThingPart part="Settings" readOnly thing={settings} workspace={pi} />,
   );
   await waitFor(() =>
-    assert.equal(previewSummary(0)?.textContent, "11 matches"),
+    assert.equal(previewSummary(0)?.textContent, "12 matches"),
   );
   assert.equal(previewDetails(0).open, false);
   assert.equal(
@@ -492,7 +680,7 @@ it("keeps counts read-only and expansion controls inert", async () => {
   );
   assert.equal(preview(0).hasAttribute("inert"), true);
   assert.equal(showAllButton(0).disabled, true);
-  assert.equal(showAllButton(0).textContent, "Show all 11 models");
+  assert.equal(showAllButton(0).textContent, "Show all 12 models");
   assert.equal(writes(on).length, 0);
   assert.deepEqual(on.errors, []);
 });
@@ -508,7 +696,7 @@ it("preserves pending locks without adding preview writes", async () => {
     gate.promise,
   );
   await waitFor(() =>
-    assert.equal(previewSummary(1)?.textContent, "11 matches"),
+    assert.equal(previewSummary(1)?.textContent, "12 matches"),
   );
   await expandPreview(on, 1);
   assert.equal(previewItems(1).length, 10);

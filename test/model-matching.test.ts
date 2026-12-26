@@ -10,6 +10,7 @@ import type {
 } from "@earendil-works/pi-roam/v1/providers";
 
 import {
+  groupModelMatches,
   type ModelMatch,
   type ModelMatchResult,
   previewModelMatches,
@@ -52,6 +53,48 @@ function matches(result: ModelMatchResult): readonly ModelMatch[] {
 }
 
 const ids = (rows: readonly ModelMatch[]) => rows.map(({ info }) => info.model);
+
+function providerRow(
+  id: string,
+  name: string,
+  providerName: string,
+  models: readonly ModelInfo[],
+): ProviderRows {
+  return {
+    provider: id as ProviderId,
+    name,
+    providerName,
+    models: [...models],
+  };
+}
+
+function rawMatch(provider: ProviderRows, info: ModelInfo): ModelMatch {
+  return {
+    key: `${provider.provider}:${info.model}`,
+    info,
+    provider,
+  };
+}
+
+function offeredMatch(
+  id: string,
+  name: string,
+  provider = "provider",
+  providerName = "Provider",
+  accountName = "Account",
+): ModelMatch {
+  const row = providerRow(provider, accountName, providerName, [
+    model(id, name),
+  ]);
+  return rawMatch(row, row.models[0]!);
+}
+
+function matchResult(
+  kind: "ready" | "disabled",
+  rows: readonly ModelMatch[],
+): ModelMatchResult {
+  return { kind, matches: rows };
+}
 
 describe("model match preview", () => {
   it("distinguishes blank, invalid model and invalid provider regexes", () => {
@@ -163,5 +206,117 @@ describe("model match preview", () => {
       catalog,
     );
     assert.deepEqual(matches(empty), []);
+  });
+
+  it("groups by provider ID and classifies every raw row by entry state", () => {
+    const rows = [
+      offeredMatch("b", "Beta", "provider-b", "Alpha", "Shared"),
+      offeredMatch("a", "Alpha", "provider-a", "Alpha", "Shared"),
+    ];
+    const ready = groupModelMatches(matchResult("ready", rows));
+    assert.equal(ready.total, 2);
+    assert.equal(ready.visible, 2);
+    assert.deepEqual(
+      ready.providers.map(({ provider }) => provider),
+      ["provider-a", "provider-b"],
+    );
+    assert.deepEqual(
+      ready.providers.map((provider) =>
+        provider.states.map(({ state, total }) => ({ state, total })),
+      ),
+      [[{ state: "applied", total: 1 }], [{ state: "applied", total: 1 }]],
+    );
+
+    const disabled = groupModelMatches(matchResult("disabled", rows));
+    assert.deepEqual(
+      disabled.providers.map((provider) =>
+        provider.states.map(({ state }) => state),
+      ),
+      [["not-applied"], ["not-applied"]],
+    );
+  });
+
+  it("sorts providers and models case-insensitively with deterministic exact ties", () => {
+    const rows = [
+      offeredMatch("z", "Z", "provider-z", "Same", "beta"),
+      offeredMatch("b", "B", "provider-b", "Same", "alpha"),
+      offeredMatch("c", "C", "provider-c", "Same", "Beta"),
+      offeredMatch("a", "A", "provider-a", "same", "Alpha"),
+    ];
+    const grouped = groupModelMatches(matchResult("ready", rows));
+    assert.deepEqual(
+      grouped.providers.map(({ provider }) => provider),
+      ["provider-a", "provider-b", "provider-c", "provider-z"],
+    );
+
+    const modelTies = groupModelMatches(
+      matchResult("ready", [
+        offeredMatch("A", "same"),
+        offeredMatch("a", "Same"),
+        offeredMatch("b", "Same"),
+      ]),
+    );
+    assert.deepEqual(
+      modelTies.providers[0]?.states[0]?.rows.map(
+        ({ match }) => match.info.model,
+      ),
+      ["a", "A", "b"],
+    );
+
+    const providerTies = groupModelMatches(
+      matchResult("ready", [
+        offeredMatch("one", "One", "provider-a", "same", "account"),
+        offeredMatch("two", "Two", "Provider-A", "Same", "Account"),
+      ]),
+    );
+    assert.deepEqual(
+      providerTies.providers.map(({ provider }) => provider),
+      ["Provider-A", "provider-a"],
+    );
+  });
+
+  it("sorts all rows before one global cap and retains uncapped state totals", () => {
+    const alpha = providerRow(
+      "provider-a",
+      "Personal A",
+      "Alpha",
+      Array.from({ length: 11 }, (_, index) =>
+        model(`model-${index}`, `Model ${index}`),
+      ),
+    );
+    const zeta = providerRow("provider-z", "Personal Z", "Zeta", [
+      model("model-z", "Zulu"),
+    ]);
+    const rows = [
+      ...zeta.models.map((info) => rawMatch(zeta, info)),
+      ...alpha.models.map((info) => rawMatch(alpha, info)),
+    ];
+    const result = matchResult("ready", rows);
+    const capped = groupModelMatches(result, 10);
+    assert.equal(capped.total, 12);
+    assert.equal(capped.visible, 10);
+    assert.deepEqual(
+      capped.providers.map(({ provider }) => provider),
+      ["provider-a"],
+    );
+    assert.equal(capped.providers[0]?.states[0]?.total, 11);
+    assert.equal(capped.providers[0]?.states[0]?.rows.length, 10);
+
+    const all = groupModelMatches(result);
+    assert.equal(all.visible, 12);
+    assert.deepEqual(
+      all.providers.map(({ provider }) => provider),
+      ["provider-a", "provider-z"],
+    );
+    assert.deepEqual(
+      all.providers.map((provider) =>
+        provider.states.map(({ total }) => total),
+      ),
+      [[11], [1]],
+    );
+    assert.deepEqual(ids(rows), [
+      "model-z",
+      ...Array.from({ length: 11 }, (_, index) => `model-${index}`),
+    ]);
   });
 });

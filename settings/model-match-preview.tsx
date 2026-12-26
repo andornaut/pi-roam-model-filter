@@ -6,9 +6,17 @@ import type { SessionModelsHold } from "@earendil-works/pi-roam/v1/web/providers
 import { useId, useState } from "react";
 
 import { messages } from "../messages.ts";
-import type { ModelMatchResult, PreviewFilter } from "../model-matching.ts";
+import {
+  groupModelMatches,
+  type ModelMatchResult,
+  type PreviewFilter,
+} from "../model-matching.ts";
 
 const PREVIEW_LIST_LIMIT = 10;
+const MATCH_STATE_COLORS = {
+  applied: "var(--semantic-color-text-positive)",
+  "not-applied": "var(--semantic-color-text-secondary)",
+} as const;
 
 /** One saved entry's live match count and expandable raw models, computed by the parent form. */
 export function ModelMatchPreview({
@@ -66,13 +74,18 @@ export function ModelMatchPreview({
     );
   }
 
-  const visible = showAll
-    ? matches.matches
-    : matches.matches.slice(0, PREVIEW_LIST_LIMIT);
+  const grouped = groupModelMatches(
+    matches,
+    showAll ? undefined : PREVIEW_LIST_LIMIT,
+  );
   const counts =
     matches.kind === "disabled"
       ? t("matchDisabledCounts", matches.matches.length)
       : t("matchCounts", matches.matches.length);
+  const stateLabels = {
+    applied: t("matchApplied"),
+    "not-applied": t("matchNotApplied"),
+  };
   return (
     <div
       data-match-state={matches.kind}
@@ -81,7 +94,11 @@ export function ModelMatchPreview({
       inert={locked}
     >
       <details data-match-details="">
-        <summary aria-live="polite" data-match-summary="">
+        <summary
+          aria-controls={matches.matches.length === 0 ? undefined : listId}
+          aria-live="polite"
+          data-match-summary=""
+        >
           {counts}
         </summary>
         <RowNote>
@@ -95,28 +112,75 @@ export function ModelMatchPreview({
           </RowNote>
         ) : (
           <>
-            <ul aria-label={t("matchListLabel")} data-match-list="" id={listId}>
-              {visible.map((match) => (
-                <li data-match-model={match.info.model} key={match.key}>
-                  <span data-match-model-name>{match.info.name}</span>
-                  {" | "}
-                  <code data-match-model-id>{match.info.model}</code>
-                  {" | "}
-                  <span data-match-provider-name>
-                    {match.provider.providerName}
-                  </span>
-                  {match.provider.name ===
-                  match.provider.providerName ? null : (
-                    <>
-                      {" | "}
-                      <span data-match-provider-account>
-                        {t("matchProviderAccount", match.provider.name)}
-                      </span>
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <fieldset
+              aria-label={t("matchListLabel")}
+              data-match-list=""
+              id={listId}
+            >
+              {grouped.providers.map((provider, providerIndex) => {
+                const providerHeaderId = `${listId}-provider-${providerIndex}`;
+                const providerAccount =
+                  provider.accountName === provider.providerName
+                    ? ""
+                    : ` (${t("matchProviderAccount", provider.accountName)})`;
+                const providerLabel = `${provider.providerName}${providerAccount}`;
+                return (
+                  <section
+                    aria-labelledby={providerHeaderId}
+                    data-match-provider-account={provider.accountName}
+                    data-match-provider-group={provider.provider}
+                    data-match-provider-name={provider.providerName}
+                    key={provider.provider}
+                  >
+                    <div data-match-provider-header="" id={providerHeaderId}>
+                      {providerLabel}
+                    </div>
+                    {provider.states.map((stateGroup) => {
+                      const stateHeaderId = `${providerHeaderId}-${stateGroup.state}`;
+                      const label = stateLabels[stateGroup.state];
+                      return (
+                        <section
+                          aria-labelledby={stateHeaderId}
+                          data-match-state-group={stateGroup.state}
+                          key={stateGroup.state}
+                        >
+                          <div
+                            data-match-state-count={stateGroup.total}
+                            data-match-state-header={stateGroup.state}
+                            id={stateHeaderId}
+                            style={{
+                              color: MATCH_STATE_COLORS[stateGroup.state],
+                              fontWeight: 700,
+                            }}
+                          >
+                            {t("matchStateCount", label, stateGroup.total)}
+                          </div>
+                          <ul>
+                            {stateGroup.rows.map((row) => (
+                              <li
+                                data-match-model={row.match.info.model}
+                                data-match-model-state={row.state}
+                                data-match-model-status={row.state}
+                                data-match-provider={provider.provider}
+                                key={row.match.key}
+                              >
+                                <span data-match-model-name>
+                                  {row.match.info.name}
+                                </span>
+                                {" | "}
+                                <code data-match-model-id>
+                                  {row.match.info.model}
+                                </code>
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
+                      );
+                    })}
+                  </section>
+                );
+              })}
+            </fieldset>
             {matches.matches.length > PREVIEW_LIST_LIMIT ? (
               <Button
                 type="button"
