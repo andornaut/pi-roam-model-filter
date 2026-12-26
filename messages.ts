@@ -23,6 +23,7 @@ export const messages = modelFilterPlugin.messages({
       "Missing or ambiguous Settings show all models.",
     ].join(" "),
     filtersTitle: "Filters",
+    enabledLabel: "Enabled",
     latestLabel: "Latest versions only",
     latestDescription: "Hide superseded model versions.",
     latestProviderLabel: "Provider regex (optional)",
