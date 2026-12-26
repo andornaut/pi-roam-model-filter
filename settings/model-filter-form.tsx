@@ -166,7 +166,7 @@ function FilterHeader({
     <Stack direction="row" gap="auto" align="center" data-filter-header="">
       <Stack gap="xxSmall" style={{ minWidth: 0, flex: 1 }}>
         <Fieldset.Legend id={labelId}>
-          <Heading level={3} size={5} data-filter-type-heading="">
+          <Heading level={4} size={5} data-filter-type-heading="">
             {label}
           </Heading>
         </Fieldset.Legend>
@@ -405,111 +405,121 @@ export function ModelFilterForm({
           {t(kept !== null ? "configKeptReadOnlyNote" : "readOnlyNote")}
         </RowNote>
       ) : null}
-      <Fieldset.Root data-latest-filter="">
-        <Stack gap="small" align="stretch">
-          <FilterHeader
-            checked={latest?.enabled ?? false}
-            data={{ "data-latest-enabled": "" }}
-            description={t("latestDescription")}
-            disabled={locked}
-            label={t("latestLabel")}
-            onChange={setLatest}
-          />
-          <TextField
-            data={{ "data-latest-provider": "" }}
-            description={t("providerDescription")}
-            label={t("latestProviderLabel")}
-            onBlur={commitOnBlur}
-            onChange={setLatestProvider}
-            placeholder={t("providerPlaceholder")}
-            readOnly={locked}
-            value={latest?.provider ?? ""}
-          />
-          {latest === undefined ? null : removeButton(latestIndex)}
+      <Fieldset.Root data-filters-section="">
+        <Stack gap="large" align="stretch">
+          <Fieldset.Legend>
+            <Heading level={3} size={5} data-filters-title="">
+              {t("filtersTitle")}
+            </Heading>
+          </Fieldset.Legend>
+          <Fieldset.Root data-latest-filter="">
+            <Stack gap="small" align="stretch">
+              <FilterHeader
+                checked={latest?.enabled ?? false}
+                data={{ "data-latest-enabled": "" }}
+                description={t("latestDescription")}
+                disabled={locked}
+                label={t("latestLabel")}
+                onChange={setLatest}
+              />
+              <TextField
+                data={{ "data-latest-provider": "" }}
+                description={t("providerDescription")}
+                label={t("latestProviderLabel")}
+                onBlur={commitOnBlur}
+                onChange={setLatestProvider}
+                placeholder={t("providerPlaceholder")}
+                readOnly={locked}
+                value={latest?.provider ?? ""}
+              />
+              {latest === undefined ? null : removeButton(latestIndex)}
+            </Stack>
+          </Fieldset.Root>
+          {rows.map(({ entry, key }, index) =>
+            entry.kind === "latest" && index === latestIndex ? null : (
+              <Fragment key={key}>
+                <Separator data-filter-separator="" />
+                <Fieldset.Root
+                  data-filter-index={index}
+                  data-latest-filter={entry.kind === "latest" ? "" : undefined}
+                >
+                  <Stack gap="small" align="stretch">
+                    <FilterHeader
+                      checked={entry.enabled}
+                      data={
+                        entry.kind === "latest"
+                          ? { "data-latest-enabled": String(index) }
+                          : { "data-filter-enabled": String(index) }
+                      }
+                      description={t(
+                        entry.kind === "latest"
+                          ? "latestDescription"
+                          : entry.kind === "exclude"
+                            ? "excludeDescription"
+                            : "onlyDescription",
+                      )}
+                      disabled={locked}
+                      label={t(
+                        entry.kind === "latest"
+                          ? "latestLabel"
+                          : entry.kind === "exclude"
+                            ? "excludeFilterLabel"
+                            : "onlyFilterLabel",
+                      )}
+                      onChange={(enabled) =>
+                        change(replacement(index, { ...entry, enabled }))
+                      }
+                    />
+                    {entry.kind === "latest" ? (
+                      <TextField
+                        data={{ "data-latest-provider": index }}
+                        description={t("providerDescription")}
+                        label={t("latestProviderLabel")}
+                        onBlur={commitOnBlur}
+                        onChange={(provider) =>
+                          update(index, withProvider(entry, provider))
+                        }
+                        placeholder={t("providerPlaceholder")}
+                        readOnly={locked}
+                        value={entry.provider ?? ""}
+                      />
+                    ) : (
+                      <>
+                        <TextField
+                          data={{ "data-model-regex-index": index }}
+                          description={t("modelRegexDescription")}
+                          label={t("modelRegexLabel")}
+                          onBlur={commitOnBlur}
+                          onChange={(pattern) =>
+                            update(index, { ...entry, pattern })
+                          }
+                          placeholder={t("modelRegexPlaceholder")}
+                          readOnly={locked}
+                          value={entry.pattern}
+                        />
+                        <TextField
+                          data={{ "data-provider-index": index }}
+                          description={t("providerDescription")}
+                          label={t("providerLabel")}
+                          onBlur={commitOnBlur}
+                          onChange={(provider) =>
+                            update(index, withProvider(entry, provider))
+                          }
+                          placeholder={t("providerPlaceholder")}
+                          readOnly={locked}
+                          value={entry.provider ?? ""}
+                        />
+                      </>
+                    )}
+                    {removeButton(index)}
+                  </Stack>
+                </Fieldset.Root>
+              </Fragment>
+            ),
+          )}
         </Stack>
       </Fieldset.Root>
-      {rows.map(({ entry, key }, index) =>
-        entry.kind === "latest" && index === latestIndex ? null : (
-          <Fragment key={key}>
-            <Separator data-filter-separator="" />
-            <Fieldset.Root
-              data-filter-index={index}
-              data-latest-filter={entry.kind === "latest" ? "" : undefined}
-            >
-              <Stack gap="small" align="stretch">
-                <FilterHeader
-                  checked={entry.enabled}
-                  data={
-                    entry.kind === "latest"
-                      ? { "data-latest-enabled": String(index) }
-                      : { "data-filter-enabled": String(index) }
-                  }
-                  description={t(
-                    entry.kind === "latest"
-                      ? "latestDescription"
-                      : entry.kind === "exclude"
-                        ? "excludeDescription"
-                        : "onlyDescription",
-                  )}
-                  disabled={locked}
-                  label={t(
-                    entry.kind === "latest"
-                      ? "latestLabel"
-                      : entry.kind === "exclude"
-                        ? "excludeFilterLabel"
-                        : "onlyFilterLabel",
-                  )}
-                  onChange={(enabled) =>
-                    change(replacement(index, { ...entry, enabled }))
-                  }
-                />
-                {entry.kind === "latest" ? (
-                  <TextField
-                    data={{ "data-latest-provider": index }}
-                    description={t("providerDescription")}
-                    label={t("latestProviderLabel")}
-                    onBlur={commitOnBlur}
-                    onChange={(provider) =>
-                      update(index, withProvider(entry, provider))
-                    }
-                    placeholder={t("providerPlaceholder")}
-                    readOnly={locked}
-                    value={entry.provider ?? ""}
-                  />
-                ) : (
-                  <>
-                    <TextField
-                      data={{ "data-model-regex-index": index }}
-                      description={t("modelRegexDescription")}
-                      label={t("modelRegexLabel")}
-                      onBlur={commitOnBlur}
-                      onChange={(pattern) =>
-                        update(index, { ...entry, pattern })
-                      }
-                      placeholder={t("modelRegexPlaceholder")}
-                      readOnly={locked}
-                      value={entry.pattern}
-                    />
-                    <TextField
-                      data={{ "data-provider-index": index }}
-                      description={t("providerDescription")}
-                      label={t("providerLabel")}
-                      onBlur={commitOnBlur}
-                      onChange={(provider) =>
-                        update(index, withProvider(entry, provider))
-                      }
-                      placeholder={t("providerPlaceholder")}
-                      readOnly={locked}
-                      value={entry.provider ?? ""}
-                    />
-                  </>
-                )}
-                {removeButton(index)}
-              </Stack>
-            </Fieldset.Root>
-          </Fragment>
-        ),
-      )}
+      <Separator data-add-filter-separator="" />
       <Fieldset.Root data-add-filter-section="">
         <Stack gap="medium" align="stretch">
           <Fieldset.Legend>

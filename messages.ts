@@ -22,6 +22,7 @@ export const messages = modelFilterPlugin.messages({
       "Only ModelPicker is filtered. The current choice and other model lists are unchanged.",
       "Missing or ambiguous Settings show all models.",
     ].join(" "),
+    filtersTitle: "Filters",
     latestLabel: "Latest versions only",
     latestDescription: "Hide superseded model versions.",
     latestProviderLabel: "Provider regex (optional)",

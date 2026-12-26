@@ -44,7 +44,7 @@ Open **Pi → Settings → Model filters**. The [Plugin settings](https://github
 
 While a write is pending, text inputs are read-only and switches, the type selector, Add and Remove are disabled. Success clears only the unchanged sent draft. Failure keeps a retryable draft, and neither Add nor Remove is applied optimistically. There are no **Save** or **Cancel** buttons.
 
-Each configured filter has a header naming its type. Horizontal rules appear only between complete filters, never between a filter's fields. Major sections have generous spacing, and the add form shows only the selected type's fields.
+The **Filters** section groups the existing filters, whose headers sit one heading level below it. **Add filter** is a sibling section separated by a horizontal rule. Horizontal rules also appear between complete filters, never between a filter's fields. Major sections have generous spacing, and the add form shows only the selected type's fields.
 
 Model patterns are case-insensitive JavaScript regexes tested against both the model id and display name. Blank, invalid and duplicate patterns are rejected in the form. An invalid pattern already in stored data is skipped without breaking other filters or hiding every model.
 

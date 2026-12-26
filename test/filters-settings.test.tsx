@@ -457,7 +457,7 @@ it("keeps a dirty draft isolated from outside updates and writes that whole draf
   assert.deepEqual(on.errors, []);
 });
 
-it("groups each filter and Add with accessible legends and links every text description", async () => {
+it("groups Filters, filter entries and Add with accessible legends and descriptions", async () => {
   const on = await opened();
   await choose(on, "only");
   await on.user.type(onlyInput()!, "opus");
@@ -469,6 +469,14 @@ it("groups each filter and Add with accessible legends and links every text desc
   await completed(2);
 
   const latest = document.querySelector<HTMLElement>("[data-latest-filter]")!;
+  const filtersGroup = on.screen.getByRole("group", { name: "Filters" });
+  assert.equal(filtersGroup, document.querySelector("[data-filters-section]"));
+  assert.equal(filtersGroup.tagName, "FIELDSET");
+  const filtersLegend = filtersGroup.getAttribute("aria-labelledby");
+  assert.ok(filtersLegend);
+  assert.equal(document.getElementById(filtersLegend)?.textContent, "Filters");
+  assert.equal(document.querySelector("[data-filters-title]")?.tagName, "H3");
+  assert.equal(filtersGroup.contains(latest), true);
   const latestGroup = on.screen.getByRole("group", {
     name: "Latest versions only",
   });
@@ -480,7 +488,7 @@ it("groups each filter and Add with accessible legends and links every text desc
     document.getElementById(latestLegend)?.textContent,
     "Latest versions only",
   );
-  assert.equal(within(latest).getByText("Latest versions only").tagName, "H3");
+  assert.equal(within(latest).getByText("Latest versions only").tagName, "H4");
   assert.equal(latest.querySelector("ul, hr, [role='separator']"), null);
   assert.equal(
     descriptionOf(latestProvider()),
@@ -499,8 +507,9 @@ it("groups each filter and Add with accessible legends and links every text desc
     assert.ok(entry.querySelector("[data-filter-header]"));
     assert.equal(
       entry.querySelector("[data-filter-type-heading]")?.tagName,
-      "H3",
+      "H4",
     );
+    assert.equal(filtersGroup.contains(entry), true);
     assert.equal(entry.querySelector("ul, hr, [role='separator']"), null);
   }
   assert.equal(
@@ -526,6 +535,11 @@ it("groups each filter and Add with accessible legends and links every text desc
 
   const addGroup = on.screen.getByRole("group", { name: "Add filter" });
   assert.equal(addGroup.tagName, "FIELDSET");
+  const addSeparator = document.querySelector<HTMLElement>(
+    "[data-add-filter-separator]",
+  )!;
+  assert.equal(addSeparator.previousElementSibling, filtersGroup);
+  assert.equal(addSeparator.nextElementSibling, addGroup);
   const addLegend = addGroup.getAttribute("aria-labelledby");
   assert.ok(addLegend);
   assert.equal(document.getElementById(addLegend)?.textContent, "Add filter");
