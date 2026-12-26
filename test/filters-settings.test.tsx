@@ -133,6 +133,38 @@ const choose = async (on: PageStandIns, kind: "exclude" | "only") => {
 const addButton = () => button("[data-add-filter]");
 const removeButton = (index: number) =>
   button(`[data-remove-filter='${index}']`);
+const assertBottomActions = (
+  row: HTMLElement,
+  lastField: HTMLElement,
+  switchSelector: string,
+  removeIndex?: number,
+) => {
+  const actions = row.querySelector<HTMLElement>("[data-filter-actions]");
+  assert.ok(actions);
+  assert.equal(actions.parentElement?.lastElementChild, actions);
+  const enable = switchControl(switchSelector);
+  assert.equal(enable.parentElement, actions);
+  assert.equal(
+    row.querySelector("[data-filter-header]")?.contains(enable),
+    false,
+  );
+  assert.equal(
+    lastField.compareDocumentPosition(enable) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  if (removeIndex === undefined) {
+    assert.equal(actions.querySelector("button"), null);
+    assert.equal(row.querySelector("[data-remove-filter]"), null);
+    return;
+  }
+  const remove = removeButton(removeIndex);
+  assert.equal(remove.parentElement?.parentElement, actions);
+  assert.equal(
+    enable.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING,
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+};
 const descriptionOf = (control: HTMLElement) => {
   const id = control.getAttribute("aria-describedby");
   assert.ok(id);
@@ -501,6 +533,7 @@ it("groups Filters, filter entries and Add filters with accessible legends and d
     descriptionOf(latestProvider()),
     "Matches provider account or type name, case-insensitively. Blank means all providers.",
   );
+  assertBottomActions(latest, latestProvider(), "[data-latest-enabled]", 0);
 
   const entries = filterRows();
   assert.equal(entries.length, 2);
@@ -515,6 +548,13 @@ it("groups Filters, filter entries and Add filters with accessible legends and d
     assert.equal(
       entry.querySelector("[data-filter-type-heading]")?.tagName,
       "H4",
+    );
+    const entryIndex = Number(entry.getAttribute("data-filter-index"));
+    assertBottomActions(
+      entry,
+      providerRegex(entryIndex)!,
+      `[data-filter-enabled='${entryIndex}']`,
+      entryIndex,
     );
     assert.equal(filtersGroup.contains(entry), true);
     assert.equal(entry.querySelector("ul, hr, [role='separator']"), null);
@@ -567,6 +607,16 @@ it("groups Filters, filter entries and Add filters with accessible legends and d
     "Choose the kind of rule to create.",
   );
   assertNoSaveCancel(on);
+  assert.deepEqual(on.errors, []);
+});
+
+it("keeps the latest enable switch alone in the bottom row without a latest entry", async () => {
+  const on = await opened();
+  stored!.set([{ kind: "exclude", enabled: true, pattern: "opus" }]);
+  await waitFor(() => assert.equal(filterRows().length, 1));
+  const latest = document.querySelector<HTMLElement>("[data-latest-filter]")!;
+  assertBottomActions(latest, latestProvider(), "[data-latest-enabled]");
+  assert.equal(writes().length, 0);
   assert.deepEqual(on.errors, []);
 });
 

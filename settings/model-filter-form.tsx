@@ -22,7 +22,7 @@ import {
   useMessages,
   ViewAgendaIcon,
 } from "@earendil-works/pi-roam/v1/web";
-import { Fragment, useId, useRef, useState } from "react";
+import { Fragment, type ReactNode, useId, useRef, useState } from "react";
 
 import type {
   FilterSetting,
@@ -145,24 +145,16 @@ function TextField({
   );
 }
 
-/** A filter's type and enable switch, without a list row or a rule around its fields. */
+/** A filter's type and description, without a list row or a rule around its fields. */
 function FilterHeader({
-  checked,
-  data,
   description,
-  disabled,
   label,
-  onChange,
+  labelId,
 }: {
   readonly label: string;
   readonly description: string;
-  readonly checked: boolean;
-  readonly disabled: boolean;
-  readonly onChange: (checked: boolean) => void;
-  readonly data: Readonly<Record<`data-${string}`, string | undefined>>;
+  readonly labelId: string;
 }) {
-  const id = useId();
-  const labelId = `${id}-label`;
   return (
     <Stack direction="row" gap="auto" align="center" data-filter-header="">
       <Stack gap="xxSmall" style={{ minWidth: 0, flex: 1 }}>
@@ -173,8 +165,30 @@ function FilterHeader({
         </Fieldset.Legend>
         <RowNote>{description}</RowNote>
       </Stack>
+    </Stack>
+  );
+}
+
+/** One filter's enable switch and optional action, committed on change rather than on blur. */
+function EnableSwitch({
+  action,
+  checked,
+  data,
+  disabled,
+  labelId,
+  onChange,
+}: {
+  readonly action?: ReactNode;
+  readonly checked: boolean;
+  readonly data: Readonly<Record<`data-${string}`, string | undefined>>;
+  readonly disabled: boolean;
+  readonly labelId: string;
+  readonly onChange: (checked: boolean) => void;
+}) {
+  return (
+    <Stack direction="row" gap="small" align="center" data-filter-actions="">
       <Switch.Root
-        id={id}
+        id={`${labelId}-switch`}
         aria-labelledby={labelId}
         checked={checked}
         data-commit-immediately=""
@@ -184,6 +198,7 @@ function FilterHeader({
       >
         <Switch.Thumb />
       </Switch.Root>
+      {action}
     </Stack>
   );
 }
@@ -205,6 +220,7 @@ export function ModelFilterForm({
   const pendingRef = useRef(false);
   const pointerActionRef = useRef(false);
   const addKindId = useId();
+  const filterId = useId();
   const { t } = useMessages(messages);
   const draft = editedDraft ?? stored;
   const rows = keyedEntries(draft);
@@ -419,12 +435,9 @@ export function ModelFilterForm({
           <Fieldset.Root data-latest-filter="">
             <Stack gap="small" align="stretch">
               <FilterHeader
-                checked={latest?.enabled ?? false}
-                data={{ "data-latest-enabled": "" }}
                 description={t("latestDescription")}
-                disabled={locked}
                 label={t("latestLabel")}
-                onChange={setLatest}
+                labelId={`${filterId}-latest-label`}
               />
               <TextField
                 data={{ "data-latest-provider": "" }}
@@ -436,7 +449,16 @@ export function ModelFilterForm({
                 readOnly={locked}
                 value={latest?.provider ?? ""}
               />
-              {latest === undefined ? null : removeButton(latestIndex)}
+              <EnableSwitch
+                action={
+                  latest === undefined ? undefined : removeButton(latestIndex)
+                }
+                checked={latest?.enabled ?? false}
+                data={{ "data-latest-enabled": "" }}
+                disabled={locked}
+                labelId={`${filterId}-latest-label`}
+                onChange={setLatest}
+              />
             </Stack>
           </Fieldset.Root>
           {rows.map(({ entry, key }, index) =>
@@ -449,12 +471,6 @@ export function ModelFilterForm({
                 >
                   <Stack gap="small" align="stretch">
                     <FilterHeader
-                      checked={entry.enabled}
-                      data={
-                        entry.kind === "latest"
-                          ? { "data-latest-enabled": String(index) }
-                          : { "data-filter-enabled": String(index) }
-                      }
                       description={t(
                         entry.kind === "latest"
                           ? "latestDescription"
@@ -462,7 +478,6 @@ export function ModelFilterForm({
                             ? "excludeDescription"
                             : "onlyDescription",
                       )}
-                      disabled={locked}
                       label={t(
                         entry.kind === "latest"
                           ? "latestLabel"
@@ -470,9 +485,7 @@ export function ModelFilterForm({
                             ? "excludeFilterLabel"
                             : "onlyFilterLabel",
                       )}
-                      onChange={(enabled) =>
-                        change(replacement(index, { ...entry, enabled }))
-                      }
+                      labelId={`${filterId}-filter-${index}-label`}
                     />
                     {entry.kind === "latest" ? (
                       <TextField
@@ -515,7 +528,20 @@ export function ModelFilterForm({
                         />
                       </>
                     )}
-                    {removeButton(index)}
+                    <EnableSwitch
+                      action={removeButton(index)}
+                      checked={entry.enabled}
+                      data={
+                        entry.kind === "latest"
+                          ? { "data-latest-enabled": String(index) }
+                          : { "data-filter-enabled": String(index) }
+                      }
+                      disabled={locked}
+                      labelId={`${filterId}-filter-${index}-label`}
+                      onChange={(enabled) =>
+                        change(replacement(index, { ...entry, enabled }))
+                      }
+                    />
                   </Stack>
                 </Fieldset.Root>
               </Fragment>
