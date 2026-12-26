@@ -269,6 +269,10 @@ it("groups previews by provider ID and state with sorted labelled headers", asyn
   assert.ok(container);
   assert.ok(container.id);
   assert.equal(container.tagName, "FIELDSET");
+  assert.equal(container.style.border, "0px");
+  assert.equal(container.style.margin, "0px");
+  assert.equal(container.style.minWidth, "0px");
+  assert.equal(container.style.padding, "0px");
   assert.equal(container.getAttribute("aria-label"), "Matching models");
   assert.equal(previewSummary(0)?.getAttribute("aria-controls"), container.id);
   const groups = providerGroups(0);

@@ -116,6 +116,7 @@ export function ModelMatchPreview({
               aria-label={t("matchListLabel")}
               data-match-list=""
               id={listId}
+              style={{ border: 0, margin: 0, minWidth: 0, padding: 0 }}
             >
               {grouped.providers.map((provider, providerIndex) => {
                 const providerHeaderId = `${listId}-provider-${providerIndex}`;
