@@ -12,6 +12,7 @@ import {
   Stack,
   Switch,
 } from "@earendil-works/elanor-react";
+import type { ProviderRows } from "@earendil-works/pi-roam/v1/providers";
 import {
   AddIcon,
   DeleteIcon,
@@ -22,7 +23,16 @@ import {
   useMessages,
   ViewAgendaIcon,
 } from "@earendil-works/pi-roam/v1/web";
-import { Fragment, useId, useRef, useState } from "react";
+import { useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
+import {
+  type FocusEvent,
+  Fragment,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import type {
   FilterSetting,
@@ -31,6 +41,8 @@ import type {
 } from "../contract.ts";
 import { exclusionRegex } from "../filters.ts";
 import { messages } from "../messages.ts";
+import { previewModelMatches } from "../model-matching.ts";
+import { ModelMatchPreview } from "./model-match-preview.tsx";
 
 type AddKind = "" | "exclude" | "only";
 
@@ -45,6 +57,7 @@ const EMPTY_ADD: AddDraft = { exclusion: "", kind: "", only: "", provider: "" };
 const FULL_WIDTH = { width: "100%" } as const;
 const MAX_FILTERS = 100;
 const MAX_REGEX_LENGTH = 500;
+const PREVIEW_DEBOUNCE_MS = 200;
 
 /** Set or clear an entry's optional provider scope, keeping the raw text so editing never eats keystrokes. */
 function withProvider(entry: FilterSetting, value: string): FilterSetting {
@@ -99,6 +112,60 @@ function keyedEntries(entries: readonly FilterSetting[]) {
   });
 }
 
+/** Settle regex edits briefly, while enable and row-structure changes stay immediate. */
+function usePreviewFilters(filters: readonly FilterSetting[]) {
+  const patternKey = JSON.stringify(
+    filters.flatMap((entry) =>
+      entry.kind === "latest" ? [] : [[entry.pattern, entry.provider ?? ""]],
+    ),
+  );
+  const structureKey = JSON.stringify(filters.map((entry) => entry.kind));
+  const latest = useRef(filters);
+  const revision = useRef(0);
+  useEffect(() => {
+    latest.current = filters;
+  }, [filters]);
+  const [settled, setSettled] = useState(() => ({
+    key: patternKey,
+    structure: structureKey,
+    length: filters.length,
+    filters,
+  }));
+  useEffect(() => {
+    const current = ++revision.current;
+    const timer = setTimeout(() => {
+      if (revision.current !== current) {
+        return;
+      }
+      const currentFilters = latest.current;
+      setSettled({
+        key: patternKey,
+        structure: structureKey,
+        length: currentFilters.length,
+        filters: currentFilters,
+      });
+    }, PREVIEW_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [patternKey, structureKey]);
+  const settling =
+    settled.key !== patternKey &&
+    settled.structure === structureKey &&
+    settled.length === filters.length;
+  return {
+    filters: settling ? settled.filters : filters,
+    refresh: () => {
+      revision.current += 1;
+      setSettled({
+        key: patternKey,
+        structure: structureKey,
+        length: filters.length,
+        filters,
+      });
+    },
+    settling,
+  };
+}
+
 /** One labeled text control with an explicit description relationship and raw-value editing. */
 function TextField({
   data,
@@ -115,7 +182,7 @@ function TextField({
   >;
   readonly description: string;
   readonly label: string;
-  readonly onBlur?: () => void;
+  readonly onBlur: (event: FocusEvent<HTMLInputElement>) => void;
   readonly onChange: (value: string) => void;
   readonly placeholder: string;
   readonly readOnly: boolean;
@@ -216,6 +283,7 @@ export function ModelFilterForm({
   held,
   kept,
   readOnly,
+  workspace,
 }: ThingSettingsProps<typeof ModelFiltersKind, typeof MODEL_FILTERS_READ>) {
   const stored = held.data.filters;
   const configure = readOnly || kept !== null ? undefined : held.can.edit;
@@ -229,10 +297,38 @@ export function ModelFilterForm({
   const pointerActionRef = useRef(false);
   const addKindId = useId();
   const { t } = useMessages(messages);
+  const catalog = useSessionModels(workspace, "new");
   const draft = editedDraft ?? stored;
+  const {
+    filters: previewFilters,
+    refresh: refreshPreview,
+    settling: previewSettling,
+  } = usePreviewFilters(draft);
   const rows = keyedEntries(draft);
   const latestIndex = draft.findIndex((entry) => entry.kind === "latest");
   const latest = draft[latestIndex];
+  const models = useMemo<readonly ProviderRows[]>(
+    () => (catalog.kind === "ready" ? catalog.rows : []),
+    [catalog],
+  );
+  const matchResults = useMemo(
+    () =>
+      draft.map((entry, index) => {
+        if (entry.kind === "latest") {
+          return undefined;
+        }
+        const settledEntry = previewFilters[index];
+        const previewEntry =
+          previewFilters.length === draft.length &&
+          settledEntry?.kind === entry.kind
+            ? settledEntry
+            : entry;
+        return previewModelMatches(previewEntry, models);
+      }),
+    [draft, models, previewFilters],
+  );
+  const catalogEmpty = models.every((row) => row.models.length === 0);
+  const hasPreviewable = rows.some(({ entry }) => entry.kind !== "latest");
   const locked = action.pending || configure === undefined;
   const addKindDescriptionId = `${addKindId}-description`;
 
@@ -376,12 +472,24 @@ export function ModelFilterForm({
       draft.filter((_, index) => index !== at),
       editedDraft,
     );
-  const commitOnBlur = () => {
+  const commitOnBlur = (event?: FocusEvent<HTMLInputElement>) => {
+    const target = event?.relatedTarget;
+    if (
+      target instanceof Element &&
+      target.closest("[data-preview-control]") !== null
+    ) {
+      pointerActionRef.current = false;
+      return;
+    }
     if (pointerActionRef.current) {
       pointerActionRef.current = false;
       return;
     }
     commit(draft, editedDraft);
+  };
+  const commitEntryOnBlur = (event: FocusEvent<HTMLInputElement>) => {
+    refreshPreview();
+    commitOnBlur(event);
   };
   const removeButton = (at: number) => (
     <div>
@@ -416,7 +524,9 @@ export function ModelFilterForm({
         const target = event.target;
         pointerActionRef.current =
           target instanceof Element &&
-          target.closest("[data-commit-immediately]") !== null;
+          target.closest(
+            "[data-commit-immediately], [data-preview-control]",
+          ) !== null;
       }}
       onPointerUpCapture={() => {
         pointerActionRef.current = false;
@@ -424,6 +534,7 @@ export function ModelFilterForm({
     >
       <RowNote>{t("preferenceDescription")}</RowNote>
       <RowNote>{t("settingsNote")}</RowNote>
+      {hasPreviewable ? <RowNote>{t("matchCatalogScope")}</RowNote> : null}
       {configure === undefined ? (
         <RowNote>
           {t(kept !== null ? "configKeptReadOnlyNote" : "readOnlyNote")}
@@ -508,7 +619,7 @@ export function ModelFilterForm({
                           data={{ "data-model-regex-index": index }}
                           description={t("modelRegexDescription")}
                           label={t("modelRegexLabel")}
-                          onBlur={commitOnBlur}
+                          onBlur={commitEntryOnBlur}
                           onChange={(pattern) =>
                             update(index, { ...entry, pattern })
                           }
@@ -520,7 +631,7 @@ export function ModelFilterForm({
                           data={{ "data-provider-index": index }}
                           description={t("providerDescription")}
                           label={t("providerLabel")}
-                          onBlur={commitOnBlur}
+                          onBlur={commitEntryOnBlur}
                           onChange={(provider) =>
                             update(index, withProvider(entry, provider))
                           }
@@ -529,6 +640,17 @@ export function ModelFilterForm({
                           value={entry.provider ?? ""}
                         />
                       </>
+                    )}
+                    {entry.kind === "latest" ? null : (
+                      <ModelMatchPreview
+                        catalog={catalog}
+                        catalogEmpty={catalogEmpty}
+                        entry={entry}
+                        index={index}
+                        locked={locked}
+                        matches={matchResults[index]!}
+                        settling={previewSettling}
+                      />
                     )}
                     <EnableSwitch
                       checked={entry.enabled}

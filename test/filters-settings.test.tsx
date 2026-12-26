@@ -8,6 +8,7 @@ import {
   BACKGROUND_CONTEXT as context,
   type KeptFrom,
 } from "@earendil-works/pi-roam/v1";
+import { SessionModels } from "@earendil-works/pi-roam/v1/providers";
 import { ids } from "@earendil-works/pi-roam/v1/testing";
 import {
   type PageStandIns,
@@ -26,6 +27,10 @@ import {
   ModelFiltersKind,
 } from "../contract.ts";
 import web from "../web.tsx";
+import {
+  catalogStandIns,
+  type CatalogState,
+} from "./provider-catalog-stand-ins.ts";
 
 const pi = ids.workspace("pi");
 const settings = ids.thing("settings", ModelFiltersKind);
@@ -52,6 +57,7 @@ async function opened(
   ticks: readonly string[] = ["read", "edit"],
   kept: KeptFrom | null = null,
   override?: ConfigureOverride,
+  catalog: CatalogState = { kind: "ready", rows: [] },
 ): Promise<PageStandIns> {
   const value = standInValue<FilterSetting[]>(DEFAULT_FILTERS.filters);
   stored = value;
@@ -83,11 +89,15 @@ async function opened(
             return next;
           },
         })),
+        ...catalogStandIns(catalog),
       ],
       facets: [{ name: "andornaut.model-filter", facet: web }],
     },
     context,
   );
+  if (catalog.kind === "failed") {
+    page.behavior.failHolds(SessionModels, catalog.error);
+  }
   page.render(node);
   await page.screen.findByText("Latest versions only");
   return page;
@@ -288,7 +298,10 @@ it("commits text on blur and keeps invalid existing drafts local until corrected
   await on.user.clear(pattern);
   await on.user.type(pattern, "[[");
   await on.user.tab();
-  await on.screen.findByText("Enter a valid JavaScript regular expression.");
+  const invalidMessages = await on.screen.findAllByText(
+    "Enter a valid JavaScript regular expression.",
+  );
+  assert.equal(invalidMessages.length, 2);
   assert.equal(writes().length, 2);
   assert.equal(pattern.value, "[");
   assert.equal(pattern.readOnly, false);

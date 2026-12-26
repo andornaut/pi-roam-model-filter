@@ -7,9 +7,16 @@ import type {
   ProviderRows,
 } from "@earendil-works/pi-roam/v1/providers";
 
-import type { FilterSetting, FilterSettings } from "./contract.ts";
+import type { FilterSettings } from "./contract.ts";
+import {
+  exclusionRegex,
+  matchesRegex,
+  providerApplies,
+} from "./model-matching.ts";
 import { modelFilterPlugin } from "./plugin.ts";
-import { hiddenModelIds, type PolicyModel } from "./policy.ts";
+import { hiddenModelIds } from "./policy.ts";
+
+export { exclusionRegex, matchesExclusion } from "./model-matching.ts";
 
 /** One compiled selection-list predicate with a stable part id and list order. */
 export type ModelChoiceFilter = {
@@ -32,44 +39,6 @@ function includeLatest(model: ModelInfo, provider: ProviderRows): boolean {
     hiddenByCatalog.set(provider.models, hidden);
   }
   return !hidden.has(model.model);
-}
-
-/** Compile a filter's JavaScript regex source, case-insensitively. Blank or invalid patterns return none. */
-export function exclusionRegex(pattern: string): RegExp | undefined {
-  const source = pattern.trim();
-  if (source.length === 0) {
-    return undefined;
-  }
-  try {
-    return new RegExp(source, "i");
-  } catch {
-    return undefined;
-  }
-}
-
-function matchesRegex(model: PolicyModel, regex: RegExp): boolean {
-  return regex.test(model.model) || regex.test(model.name);
-}
-
-/** Whether an exclusion pattern matches a model id or display name. Invalid patterns match nothing. */
-export function matchesExclusion(model: PolicyModel, pattern: string): boolean {
-  const regex = exclusionRegex(pattern);
-  return regex !== undefined && matchesRegex(model, regex);
-}
-
-/** Whether an entry's optional provider regex applies to this account/type row. Blank scopes apply everywhere. */
-function providerApplies(
-  entry: FilterSetting,
-  provider: ProviderRows,
-  scope: RegExp | undefined,
-): boolean {
-  if (entry.provider === undefined || entry.provider.trim().length === 0) {
-    return true;
-  }
-  return (
-    scope !== undefined &&
-    (scope.test(provider.name) || scope.test(provider.providerName))
-  );
 }
 
 /** The enabled entries as compiled predicates, in list order, with unique part ids. */

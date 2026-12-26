@@ -41,6 +41,30 @@ export const messages = modelFilterPlugin.messages({
     providerDescription:
       "Matches provider account or type name, case-insensitively. Blank means all providers.",
     providerPlaceholder: "^mistral$",
+    matchCatalogScope:
+      "Match previews use the unfiltered catalog of models offered to new sessions.",
+    matchLoading: "Checking model matches...",
+    matchUnavailable: (reason: string) =>
+      `Model matches are unavailable. ${reason}`,
+    matchBlank: "Enter a model regex to preview matches.",
+    matchCounts: (count: number) =>
+      `${count} ${count === 1 ? "match" : "matches"}`,
+    matchDisabledCounts: (count: number) =>
+      `Disabled, would match ${count} ${count === 1 ? "model" : "models"}`,
+    matchNoMatches: "No models offered to new sessions match this pattern.",
+    matchEmptyCatalog: "No models are offered to new sessions.",
+    matchListLabel: "Matching models",
+    matchShowAll: (count: number) =>
+      `Show all ${count} ${count === 1 ? "model" : "models"}`,
+    matchShowFewer: "Show fewer",
+    matchProviderAccount: (name: string) => `Account: ${name}`,
+    previewExcludeHelp:
+      "If this entry is enabled, matching in-scope models would be hidden by this exclusion filter.",
+    previewOnlyHelp: [
+      "If this entry is enabled, matching in-scope models satisfy this only filter",
+      "and nonmatching in-scope models are hidden by it.",
+      "Other enabled filters still apply.",
+    ].join(" "),
     addFiltersTitle: "Add filters",
     addFiltersDescription:
       "Append an exclusion or only rule to the list above.",
