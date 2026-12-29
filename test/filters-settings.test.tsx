@@ -149,50 +149,47 @@ const assertEnableAndRemove = (
   switchSelector: string,
   removeIndex?: number,
 ) => {
-  const enableRow = row.querySelector<HTMLElement>("[data-filter-enable]");
-  assert.ok(enableRow);
-  const enableField = enableRow.parentElement;
-  assert.ok(enableField);
+  const enableList = row.querySelector<HTMLElement>("[data-filter-enable]");
+  assert.ok(enableList);
+  assert.equal(enableList.tagName, "UL");
   const enable = switchControl(switchSelector);
-  assert.equal(enable.parentElement, enableRow);
-  assert.equal(
-    row.querySelector("[data-filter-header]")?.contains(enable),
-    false,
+  assert.ok(enableList.contains(enable));
+  assert.equal(enable.getAttribute("data-commit-immediately"), "");
+  const item = enable.closest("li");
+  assert.ok(item);
+  assert.ok(item.parentElement === enableList);
+  assert.ok(
+    row.querySelector("[data-filter-header]")?.contains(enable) !== true,
   );
-  assert.equal(
+  assert.ok(
     lastField.compareDocumentPosition(enable) &
       Node.DOCUMENT_POSITION_FOLLOWING,
-    Node.DOCUMENT_POSITION_FOLLOWING,
   );
-  const label = enableRow.querySelector("label");
+  const label = enable.closest("label");
   assert.ok(label);
-  assert.equal(label.textContent, "Enabled");
-  assert.equal(within(row).getByRole("switch", { name: "Enabled" }), enable);
-  const descriptionId = enable.getAttribute("aria-describedby");
-  assert.ok(descriptionId);
-  const description = document.getElementById(descriptionId);
-  assert.ok(description);
-  assert.equal(
-    description.textContent,
+  assert.ok(enableList.contains(label));
+  within(label).getByText("Enabled", { selector: "span" });
+  within(label).getByText(
     "Disabled entries stay in the list but are not applied.",
+    { selector: "span" },
   );
-  assert.equal(enableRow.nextElementSibling, description);
-  assert.equal(enableField.lastElementChild, description);
+  assert.ok(within(row).getByRole("switch", { name: /Enabled/ }) === enable);
+  const container = enableList.parentElement;
+  assert.ok(container);
   if (removeIndex === undefined) {
-    assert.equal(row.querySelector("[data-remove-filter]"), null);
-    assert.equal(enableField.parentElement?.lastElementChild, enableField);
+    assert.ok(row.querySelector("[data-remove-filter]") === null);
+    assert.ok(container.lastElementChild === enableList);
     return;
   }
   const remove = removeButton(removeIndex);
   const removeBlock = remove.parentElement;
   assert.ok(removeBlock);
-  assert.equal(enableRow.contains(remove), false);
-  assert.equal(removeBlock.parentElement, enableField.parentElement);
-  assert.equal(enableField.parentElement?.lastElementChild, removeBlock);
-  assert.equal(
-    enableField.compareDocumentPosition(remove) &
+  assert.ok(!enableList.contains(remove));
+  assert.ok(removeBlock.parentElement === container);
+  assert.ok(container.lastElementChild === removeBlock);
+  assert.ok(
+    enableList.compareDocumentPosition(remove) &
       Node.DOCUMENT_POSITION_FOLLOWING,
-    Node.DOCUMENT_POSITION_FOLLOWING,
   );
 };
 const descriptionOf = (control: HTMLElement) => {
@@ -561,7 +558,8 @@ it("groups Filters, filter entries and Add filters with accessible legends and d
   const latestHeading = within(latest).getByText("Latest versions only");
   assert.equal(latestHeading.tagName, "H4");
   assert.notEqual(latestHeading.className, filtersHeading.className);
-  assert.equal(latest.querySelector("ul, hr, [role='separator']"), null);
+  assert.equal(latest.querySelectorAll("ul[data-filter-enable]").length, 1);
+  assert.equal(latest.querySelector("hr, [role='separator']"), null);
   assert.equal(
     descriptionOf(latestProvider()),
     "Matches provider account or type name, case-insensitively. Blank means all providers.",
@@ -590,7 +588,8 @@ it("groups Filters, filter entries and Add filters with accessible legends and d
       entryIndex,
     );
     assert.equal(filtersGroup.contains(entry), true);
-    assert.equal(entry.querySelector("ul, hr, [role='separator']"), null);
+    assert.equal(entry.querySelectorAll("ul[data-filter-enable]").length, 1);
+    assert.equal(entry.querySelector("hr, [role='separator']"), null);
   }
   assert.equal(
     descriptionOf(modelRegex(1)!),

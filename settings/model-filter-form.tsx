@@ -10,14 +10,15 @@ import {
   Input,
   Separator,
   Stack,
-  Switch,
 } from "@earendil-works/elanor-react";
 import type { ProviderRows } from "@earendil-works/pi-roam/v1/providers";
 import {
   AddIcon,
   DeleteIcon,
   ErrorLine,
+  RowList,
   RowNote,
+  SwitchRow,
   type ThingSettingsProps,
   useAction,
   useMessages,
@@ -233,48 +234,6 @@ function FilterHeader({
         <RowNote>{description}</RowNote>
       </Stack>
     </Stack>
-  );
-}
-
-/** One filter's labeled enable switch, committed on change rather than on blur. */
-function EnableSwitch({
-  checked,
-  data,
-  disabled,
-  onChange,
-}: {
-  readonly checked: boolean;
-  readonly data: Readonly<Record<`data-${string}`, string | undefined>>;
-  readonly disabled: boolean;
-  readonly onChange: (checked: boolean) => void;
-}) {
-  const { t } = useMessages(messages);
-  const id = useId();
-  const labelId = `${id}-label`;
-  const descriptionId = `${id}-description`;
-  return (
-    <Field.Root>
-      <Stack direction="row" gap="small" align="center" data-filter-enable="">
-        <Switch.Root
-          id={id}
-          aria-labelledby={labelId}
-          aria-describedby={descriptionId}
-          checked={checked}
-          data-commit-immediately=""
-          disabled={disabled}
-          onCheckedChange={onChange}
-          {...data}
-        >
-          <Switch.Thumb />
-        </Switch.Root>
-        <Field.Label id={labelId} htmlFor={id}>
-          {t("enabledLabel")}
-        </Field.Label>
-      </Stack>
-      <Field.Description id={descriptionId}>
-        {t("enabledHelp")}
-      </Field.Description>
-    </Field.Root>
   );
 }
 
@@ -566,12 +525,19 @@ export function ModelFilterForm({
                 readOnly={locked}
                 value={latest?.provider ?? ""}
               />
-              <EnableSwitch
-                checked={latest?.enabled ?? false}
-                data={{ "data-latest-enabled": "" }}
-                disabled={locked}
-                onChange={setLatest}
-              />
+              <RowList data={{ "data-filter-enable": "" }}>
+                <SwitchRow
+                  checked={latest?.enabled ?? false}
+                  data={{
+                    "data-commit-immediately": "",
+                    "data-latest-enabled": "",
+                  }}
+                  description={t("enabledHelp")}
+                  disabled={locked}
+                  label={t("enabledLabel")}
+                  onChange={setLatest}
+                />
+              </RowList>
               {latest === undefined ? null : removeButton(latestIndex)}
             </Stack>
           </Fieldset.Root>
@@ -652,18 +618,28 @@ export function ModelFilterForm({
                         settling={previewSettling}
                       />
                     )}
-                    <EnableSwitch
-                      checked={entry.enabled}
-                      data={
-                        entry.kind === "latest"
-                          ? { "data-latest-enabled": String(index) }
-                          : { "data-filter-enabled": String(index) }
-                      }
-                      disabled={locked}
-                      onChange={(enabled) =>
-                        change(replacement(index, { ...entry, enabled }))
-                      }
-                    />
+                    <RowList data={{ "data-filter-enable": "" }}>
+                      <SwitchRow
+                        checked={entry.enabled}
+                        data={
+                          entry.kind === "latest"
+                            ? {
+                                "data-commit-immediately": "",
+                                "data-latest-enabled": String(index),
+                              }
+                            : {
+                                "data-commit-immediately": "",
+                                "data-filter-enabled": String(index),
+                              }
+                        }
+                        description={t("enabledHelp")}
+                        disabled={locked}
+                        label={t("enabledLabel")}
+                        onChange={(enabled) =>
+                          change(replacement(index, { ...entry, enabled }))
+                        }
+                      />
+                    </RowList>
                     {removeButton(index)}
                   </Stack>
                 </Fieldset.Root>
